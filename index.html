@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eastfort Holidays, Poomala | Rooms, dorm, pool and party hall</title>
+<meta name="description" content="Garden view rooms, a dorm for nine, a pool, a play area, an open kitchen and a party hall at Eastfort Holidays, Poomala. Check dates and book online.">
+<meta name="theme-color" content="#0c1f16">
+<meta property="og:title" content="Eastfort Holidays, Poomala"><meta property="og:description" content="Garden view rooms, a dorm for nine, a pool, an open kitchen and a party hall under the coconut palms."><meta property="og:type" content="website">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="/posters/arrival.webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high"><link rel="preload" as="image" href="/posters/arrival-tall.webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<a class="skip" href="#stay">Skip the 3D walk</a>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><symbol id="sprig" viewBox="0 0 60 40"><path d="M2 38C20 36 40 26 56 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><g fill="currentColor"><path d="M56 3c-7 2-10 7-9 14 6-3 9-8 9-14z"/><path d="M47 14c-8-1-13 2-15 9 7 1 13-3 15-9z"/><path d="M50 13c6 3 7 8 4 14-5-3-7-8-4-14z"/><path d="M36 24c-7-4-13-2-18 4 6 4 13 3 18-4z"/><path d="M40 21c4 5 3 10-2 14-4-5-3-10 2-14z"/><path d="M23 32c-6-5-11-5-17 0 5 5 12 5 17 0z"/><path d="M27 30c2 4 0 7-4 9-3-4-1-7 4-9z"/></g></symbol></svg>
+
+<header id="top">
+  <a class="logo" href="#arrival" data-stop="0"><svg><use href="#sprig"/></svg><span>Eastfort<small>Holidays</small></span><svg><use href="#sprig"/></svg></a>
+  <nav aria-label="Main"><a href="#stay">Rooms and amenities</a><a href="#hall" data-stop="6">Party hall</a><a href="#photos">Photos</a></nav>
+  <button class="btn" data-book="garden">Book</button>
+</header>
+
+<main>
+  <div id="walk">
+    <div id="stage" aria-hidden="true"><div id="poster"></div><canvas id="view"></canvas><div class="scrim"></div><div id="veil"></div></div>
+    <ol id="stops" aria-label="Places on the walk"></ol>
+    <p id="note"><span id="load">Loading the 3D walk</span><span>3D artist’s impression</span></p>
+
+    <section class="stop" id="arrival"><div class="text hero">
+      <h1>A green place to stay, under the palms of Poomala</h1>
+      <p>Garden view rooms, a dorm for nine, a pool, a play area, an open kitchen and a party hall. Scroll to walk through the grounds.</p>
+      <form id="quick"><label>Stay<select id="q-stay"><option value="garden">Garden view room</option><option value="dorm">Dorm for nine</option><option value="hall">Party hall</option></select></label><label>Guests<select id="q-guests"></select></label><button class="btn">Choose dates</button></form>
+    </div></section>
+    <section class="stop" id="garden"><div class="text"><h2>Garden view rooms</h2><p>Open the doors and the garden is right there: the lawn, the coconut palms and the red brick path to the gate.</p><button class="btn" data-book="garden">Book a garden room</button></div></section>
+    <section class="stop" id="dorm"><div class="text"><h2>One room, nine beds</h2><p>The dorm sleeps nine, so nobody gets split up. Bring the cousins, the classmates or the whole team.</p><button class="btn" data-book="dorm">Book the dorm</button></div></section>
+    <section class="stop" id="pool"><div class="text"><h2>The pool</h2><p>A swim before breakfast, another when the afternoon gets warm, and nowhere you need to be in between.</p></div></section>
+    <section class="stop" id="play"><div class="text"><h2>The play area</h2><p>Space for the children to run about and play while the grown-ups finish their tea.</p></div></section>
+    <section class="stop" id="kitchen"><div class="text"><h2>The open kitchen</h2><p>Terracotta screens let the breeze through, a rope lamp hangs overhead, and our chef watches from the wall.</p></div></section>
+    <section class="stop" id="hall"><div class="text"><h2>The party hall</h2><p>Birthdays, weddings, reunions, company evenings. Pick a date, tell us how many are coming, and we’ll take it from there.</p><button class="btn" data-book="hall">Ask for a date</button></div></section>
+    <section class="stop last" id="night"><div class="text"><h2>Stay for the evening</h2><p>The lamps come on, the lawn goes quiet, and your room is a few steps away.</p><button class="btn" data-book="garden">Book your stay</button></div></section>
+  </div>
+
+  <section id="stay" class="band leaf">
+    <h2>Rooms and amenities</h2>
+    <div id="cards"></div>
+  </section>
+
+  <section id="photos" class="band deep">
+    <div class="head"><h2>Photographs of the real thing</h2><p>The walk above is a 3D impression. These are pictures from the resort itself.</p></div>
+    <div class="photos">
+      <figure class="tilt a"><img loading="lazy" decoding="async" width="1280" height="1280" src="/photos/mural-1280.webp" alt="Hand-painted wall of tropical leaves and two flamingos, with potted plants along a stone path"><figcaption>The flamingo wall</figcaption></figure>
+      <figure class="tilt b"><img loading="lazy" decoding="async" width="640" height="560" src="/photos/house-1280.webp" alt="White two-storey house with a green roof and balcony, seen down a red brick path between coconut palms"><figcaption>The house and lawn</figcaption></figure>
+      <figure class="tilt c"><img loading="lazy" decoding="async" width="964" height="716" src="/photos/jali-1280.webp" alt="Building with a terracotta breeze-block wall, hanging lanterns and flowering heliconia in front"><figcaption>Terracotta screens and heliconia</figcaption></figure>
+      <figure class="tilt d"><img loading="lazy" decoding="async" width="1280" height="966" src="/photos/kitchen-1280.webp" alt="Kitchen with a painted chef on the wall, patterned tiles and a rope lamp with six filament bulbs"><figcaption>The open kitchen</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="book" class="band pink"><div class="lead"><h2>When would you like to come?</h2><p id="call" hidden></p></div><div><button class="btn dark" data-book="garden">Rooms</button><button class="btn dark" data-book="dorm">Dorm for nine</button><button class="btn dark" data-book="hall">Party hall</button></div></section>
+</main>
+<footer class="band deep"><p class="logo big"><svg aria-hidden="true"><use href="#sprig"/></svg><span>Eastfort<small>Holidays</small></span><svg aria-hidden="true"><use href="#sprig"/></svg></p><address id="contact"></address></footer>
+
+<dialog id="booking" aria-labelledby="b-title"></dialog>
+<noscript><style>#cards,#quick{display:none}</style></noscript>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

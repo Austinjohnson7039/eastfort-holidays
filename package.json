@@ -1,0 +1,27 @@
+{
+  "name": "eastfort-holidays",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/node.mjs node_modules/vite/bin/vite.js --port 5183",
+    "build": "node scripts/node.mjs node_modules/vite/bin/vite.js build",
+    "build:pages": "node scripts/node.mjs node_modules/vite/bin/vite.js build --mode pages --outDir dist-pages",
+    "start": "node scripts/node.mjs server/server.mjs",
+    "test": "node scripts/node.mjs --test server/bookings.test.mjs",
+    "textures": "python scene/textures.py",
+    "bake": "node scene/bake.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource/libre-caslon-display": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "three-mesh-bvh": "^0.10.1",
+    "vite": "^8.4.6"
+  }
+}

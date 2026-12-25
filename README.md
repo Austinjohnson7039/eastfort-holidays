@@ -1,0 +1,48 @@
+# Eastfort Holidays website
+
+## Run it
+
+Needs Node.js 22.13 or newer.
+
+```
+npm install
+npm run build
+npm start
+```
+
+- Website: http://localhost:4180
+- Bookings page for the owner: http://localhost:4180/admin.html. The password is in `data/admin-password.txt`.
+
+## Change your details
+
+Everything is in `site.config.js`: phone, WhatsApp, email, map link, rates, number of rooms and guests per room. Run `npm run build` and restart after editing.
+
+## How booking works
+
+1. A guest picks dates and sends a request. The dates are held straight away, so nobody else can take them.
+2. The request appears on the bookings page under New. Call the guest, then press Confirm or Cancel. Cancelling frees the dates.
+3. Use "Block dates or add a phone booking" for bookings that come in by phone, or for days you are closed.
+
+No online payment is taken. The site does not send you an alert for a new request, so check the bookings page.
+
+Bookings are stored in `data/bookings.db`. Back up the `data` folder.
+
+## The GitHub version
+
+Every push to `main` builds the site and publishes it on GitHub Pages. GitHub cannot run the booking server, so there a guest picks dates and details, then sends them to the resort's number as a ready-written text, or calls. It does not show which dates are taken, and there is no bookings page.
+
+## Put the full version online, with live availability
+
+It needs a host that runs Node.js and keeps files between restarts (a small VPS, or a Node host with a persistent disk). Set these there:
+
+- `ADMIN_PASSWORD`: your own password for the bookings page
+- `TRUST_PROXY=1`: if the host puts a proxy in front, which most do
+- `PORT`: only if the host asks for one
+
+Use HTTPS. 
+
+## For developers
+
+- `npm run dev` starts the editable version on port 5183 with `npm start` running alongside for booking.
+- `npm test` checks the booking rules.
+- `scene/build.mjs` models the resort and `npm run bake` works out its lighting (about three minutes). `scene/textures.py` needs the original resort photos in `refs`, which are not in the repository. `lab.html` is a test page for rendering the still images in `public/posters`.

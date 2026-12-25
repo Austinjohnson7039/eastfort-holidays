@@ -1,0 +1,9 @@
+node_modules
+dist
+scene/.cache.bin
+scene/tmp
+data
+.env
+shots
+dist-pages
+refs

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Bookings | Eastfort Holidays</title><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/style.css">
+<style>
+body.admin{background:var(--cream);color:var(--ink);color-scheme:light}.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px;display:grid;gap:24px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.admin h1{font-size:2.4rem}
+#login form{display:grid;gap:14px;max-width:22rem}.tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs button{appearance:none;border:0;background:#efe7d2;padding:10px 18px;min-height:44px;border-radius:99px;cursor:pointer;font-weight:600}.tabs [aria-pressed=true]{background:var(--forest);color:var(--cream)}
+.b{display:grid;grid-template-columns:9.5rem minmax(0,1fr) auto;gap:6px 22px;padding:18px 0;border-top:1px solid #d9d2b8;align-items:start}.b strong{font-weight:650}.b .when{font-weight:650}.b p{overflow-wrap:anywhere}.b .act{justify-content:flex-start}.b .btn{min-height:44px;padding:.4em 1.1em}.tag{display:inline-block;border-radius:6px;padding:1px 9px;font-size:.875rem;font-weight:600;background:#fbd3da;color:#7d1226}.tag.confirmed{background:#cfe3b6;color:#1c4a26}.tag.cancelled{background:#e4dfcd;color:#5a5f50}.b.cancelled{opacity:.7}.admin a{color:#1d5a37}
+details{background:var(--leaf);border-radius:16px;padding:16px 20px}summary{cursor:pointer;font-weight:650;min-height:32px}details form{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:14px;align-items:end;margin-top:14px}
+@media(max-width:700px){.b{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body class="admin">
+<main class="wrap">
+  <div class="top"><h1>Bookings</h1><button class="btn ghost" id="out" hidden>Sign out</button></div>
+  <p id="msg" class="err" role="alert" hidden></p>
+  <section id="login" hidden><form><label class="f" for="pw">Password<input id="pw" type="password" autocomplete="current-password" required></label><button class="btn">Sign in</button></form></section>
+  <section id="app" hidden style="display:grid;gap:22px">
+    <details><summary>Block dates or add a phone booking</summary><form id="block"><label class="f" for="k-stay">What<select id="k-stay" name="stay"></select></label><label class="f" for="k-start">From<input id="k-start" name="start" type="date" required></label><label class="f" for="k-end">Until (free again on)<input id="k-end" name="end" type="date" required></label><label class="f" for="k-units" id="lu">Rooms<input id="k-units" name="units" type="number" min="1" value="1"></label><label class="f" for="k-slot" id="ls" hidden>Time<select id="k-slot" name="slot"><option value="full">Full day</option><option value="day">Daytime</option><option value="evening">Evening</option></select></label><label class="f" for="k-name">Name or note<input id="k-name" name="name" maxlength="80"></label><label class="f" for="k-phone">Phone<input id="k-phone" name="phone" type="tel" maxlength="24"></label><button class="btn dark">Save</button></form></details>
+    <div class="tabs" id="tabs"></div><div id="list" aria-live="polite"></div>
+  </section>
+</main>
+<script type="module">
+import cfg from '/site.config.js'; import { show, nights, today, SLOTS } from '/src/dates.js';
+const $ = (s) => document.querySelector(s), base = import.meta.env.BASE_URL, esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); let all = [], tab = 'new';
+const say = (t) => { $('#msg').hidden = !t; $('#msg').textContent = t || ''; };
+const call = async (p, body) => { const r = await fetch(`${base}api/admin/${p}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({ error: 'The booking server isn’t running.' })); if (r.status === 401) { $('#login').hidden = false; $('#app').hidden = $('#out').hidden = true; } if (!r.ok) throw Error(j.error); return j; };
+const T = today(), TABS = { new: ['New', (b) => b.status === 'new' && b.end >= T], up: ['Confirmed', (b) => b.status === 'confirmed' && b.end >= T], past: ['Past', (b) => b.end < T && b.status !== 'cancelled'], cancelled: ['Cancelled', (b) => b.status === 'cancelled'] };
+const draw = () => {
+  $('#tabs').innerHTML = Object.entries(TABS).map(([k, [n, f]]) => `<button data-t="${k}" aria-pressed="${k === tab}">${n} (${all.filter(f).length})</button>`).join('');
+  const l = all.filter(TABS[tab][1]); $('#list').innerHTML = l.map((b) => { const ph = b.phone.replace(/[^+\d]/g, ''); return `<article class="b ${b.status}"><p class="when">${show(b.start)}${b.stay === 'hall' && nights(b.start, b.end) === 1 ? `<br>${SLOTS[b.slot]}` : `<br>to ${show(b.end)}`}</p><div><p><strong>${esc(b.name)}</strong> <span class="tag ${b.status}">${{ new: 'New', confirmed: 'Confirmed', cancelled: 'Cancelled' }[b.status]}</span></p><p>${cfg.stays[b.stay].name}${b.stay === 'garden' ? ` × ${b.units}` : ''}${b.guests ? `, ${b.guests} guests` : ''}${b.occasion ? `, ${esc(b.occasion)}` : ''}</p>${ph ? `<p><a href="tel:${ph}">${esc(b.phone)}</a>${b.email ? ` · <a href="mailto:${esc(b.email)}">${esc(b.email)}</a>` : ''}</p>` : ''}${b.notes ? `<p>${esc(b.notes)}</p>` : ''}<p style="color:#5d7263">${b.ref}</p></div><div class="act">${b.status !== 'confirmed' ? `<button class="btn dark" data-id="${b.id}" data-s="confirmed">${b.status === 'new' ? 'Confirm' : 'Restore'}</button>` : ''}${b.status !== 'cancelled' ? `<button class="btn ghost" data-id="${b.id}" data-s="cancelled">Cancel</button>` : ''}</div></article>`; }).join('') || `<p>${tab === 'new' ? 'No new requests. They appear here as soon as a guest sends one.' : 'Nothing here yet.'}</p>`;
+};
+const load = async () => { try { all = await call('bookings'); $('#login').hidden = true; $('#app').hidden = $('#out').hidden = false; draw(); } catch (e) { if (e.message !== 'Please sign in.') say(e.message); } };
+$('#login form').onsubmit = async (e) => { e.preventDefault(); say(); try { await call('login', { password: $('#pw').value }); $('#pw').value = ''; load(); } catch (x) { say(x.message); } };
+$('#out').onclick = async () => { await call('logout', {}).catch(() => {}); all = []; $('#list').innerHTML = ''; $('#login').hidden = false; $('#app').hidden = $('#out').hidden = true; };
+$('#app').addEventListener('click', async (e) => { const b = e.target.closest('button'); if (b?.dataset.t) { tab = b.dataset.t; draw(); } if (b?.dataset.id) { say(); b.disabled = true; try { await call(`bookings/${b.dataset.id}`, { status: b.dataset.s }); } catch (x) { say(x.message); } load(); } });
+$('#k-stay').innerHTML = Object.entries(cfg.stays).map(([k, s]) => `<option value="${k}">${s.name}</option>`).join(''); $('#k-stay').onchange = () => { $('#lu').hidden = $('#k-stay').value !== 'garden'; $('#ls').hidden = $('#k-stay').value !== 'hall'; }; $('#k-start').min = $('#k-end').min = T;
+$('#block').onsubmit = async (e) => { e.preventDefault(); say(); const d = Object.fromEntries(new FormData(e.target)); d.units = d.stay === 'garden' ? +d.units : 1; d.guests = 0; try { await call('block', d); e.target.reset(); $('#k-stay').onchange(); tab = 'up'; load(); } catch (x) { say(x.message); } };
+load(); setInterval(() => { if (!document.hidden && !$('#app').hidden) load(); }, 60000);
+</script>
+</body>
+</html>

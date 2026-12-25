@@ -1,0 +1,9 @@
+<!doctype html><title>Scene lab</title><style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas>
+<script type=module>
+import { createWorld } from './src/world.js';
+const c=document.getElementById('c');const t0=performance.now();
+try{const w=await createWorld({canvas:c,tier:'high',base:'/',onProgress:p=>{(window.prog??=[]).push([+p.toFixed(2),Math.round(performance.now()-t0)])}});window.W=w;window.ready=Math.round(performance.now()-t0);
+const gl=w.renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');window.gpu=x&&gl.getParameter(x.UNMASKED_RENDERER_WEBGL);
+window.shot=async(s,n,ww=1280,h=720,d=1,side=0)=>{w.setDpr(d);w.size(ww,h);w.jumpSide(side);w.render(s,.016,0,0);w.render(s,.016,0,0);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));await fetch('/__shot?n='+n,{method:'POST',body:b});return n};
+window.shot0=0;}catch(e){window.err=e.stack;console.error(e)}
+</script>
