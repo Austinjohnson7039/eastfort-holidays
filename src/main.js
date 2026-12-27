@@ -15,7 +15,7 @@ const cards = [ // picture, place on the walk, heading, text, size, what to book
   ['hall', 'hall', 'Party hall', 'For birthdays, weddings, reunions and company events.', 'wide', 'hall', 'Ask for a date'],
   ['lawn', 'garden', 'Garden and gazebo', 'Swing seats, a gazebo and a hand-painted wall, all under the trees.', 'wide'],
 ];
-$('#cards').innerHTML = cards.map(([img, stop, h, p, c, k, b]) => `<article class="card ${c}"><a href="#${stop}" data-stop="${stop}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="960" height="640" src="${base}posters/${img}-card.webp" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${k}">${b}</button>` : ''}</article>`).join('');
+$('#cards').innerHTML = cards.map(([img, stop, h, p, c, k, b]) => `<article class="card ${c}"><a href="#${stop}" data-stop="${stop}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="960" height="640" src="${base}posters/${img}-card.webp${__V__}" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${k}">${b}</button>` : ''}</article>`).join('');
 $('#stops').innerHTML = NAMES.map((n, i) => `<li><button data-stop="${i}" aria-label="${n}"><span>${n}</span></button></li>`).join('');
 const wa = cfg.whatsapp && `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(`Hello ${cfg.name}, I would like to ask about a booking.`)}`;
 $('#contact').innerHTML = [`<span>${cfg.place}</span>`, cfg.phone && `<a href="tel:${cfg.phone.replace(/[^+\d]/g, '')}">${cfg.phone}</a>`, wa && `<a href="${wa}" target="_blank" rel="noopener">WhatsApp us</a>`, cfg.email && `<a href="mailto:${cfg.email}">${cfg.email}</a>`, cfg.mapsUrl && `<a href="${cfg.mapsUrl}">Directions</a>`].filter(Boolean).join('');
@@ -58,7 +58,7 @@ const jump = (i) => {
 const still = (n) => {
   const p = $('#poster'); if (n === 0 && !p.children.length) return;
   let i = $(`[data-i="${n}"]`, p);
-  if (!i) { i = document.createElement('i'); i.dataset.i = n; i.style.backgroundImage = `url(${base}posters/${STOPS[n]}${innerWidth / innerHeight < .8 ? '-tall' : ''}.webp)`; p.append(i); }
+  if (!i) { i = document.createElement('i'); i.dataset.i = n; i.style.backgroundImage = `url(${base}posters/${STOPS[n]}${innerWidth / innerHeight < .8 ? '-tall' : ''}.webp${__V__})`; p.append(i); }
   requestAnimationFrame(() => $$('i', p).forEach((e) => e.classList.toggle('on', e === i)));
 };
 

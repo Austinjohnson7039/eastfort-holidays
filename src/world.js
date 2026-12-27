@@ -30,12 +30,12 @@ export async function createWorld({ canvas, base = './', tier, onProgress = () =
 
   // textures decode in parallel with the geometry
   const L = new TextureLoader(), aniso = Math.min(low ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), all = [];
-  const tex = (n, { srgb = true, wrap = RepeatWrapping, a = aniso } = {}) => { let t; const p = new Promise((ok) => { t = L.load(`${base}tex/${n}.webp`, ok, undefined, () => ok(null)); }); t.wrapS = t.wrapT = wrap; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = a; all.push(p); t.userData.p = p; return t; };
+  const tex = (n, { srgb = true, wrap = RepeatWrapping, a = aniso } = {}) => { let t; const p = new Promise((ok) => { t = L.load(`${base}tex/${n}.webp${__V__}`, ok, undefined, () => ok(null)); }); t.wrapS = t.wrapT = wrap; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = a; all.push(p); t.userData.p = p; return t; };
   const N = { srgb: false }, C = { wrap: ClampToEdgeWrapping };
   const X = { grass: tex('grass'), grassN: tex('grass_n', N), pavers: tex('pavers'), paversN: tex('pavers_n', N), plaster: tex('plaster'), plasterN: tex('plaster_n', N), wood: tex('wood'), woodN: tex('wood_n', N), bark: tex('bark'), barkN: tex('bark_n', N), gravel: tex('gravel'), gravelN: tex('gravel_n', N), pool: tex('pooltile'), waterN: tex('water_n', N), leaves: tex('leaves', { ...C, a: 4 }), foliage: tex('foliage', { ...C, a: 4 }), broad: tex('broadleaf', C), chef: tex('chef', C), mural: tex('mural', { ...C, a: 8 }), dash: tex('dash'), neon: tex('neon', { ...C, a: 8 }), tiles: tex('tiles'), gsky: tex('ground_sky', { srgb: false, wrap: ClampToEdgeWrapping, a: 1 }), glamp: tex('ground_lamp', { srgb: false, wrap: ClampToEdgeWrapping, a: 1 }) };
   X.gsky.flipY = X.glamp.flipY = false; for (const t of [X.gsky, X.glamp]) { t.generateMipmaps = false; t.minFilter = LinearFilter; }
   const noise = noiseTex(); U.uNoise = { value: noise };
-  const head = await new Promise((ok, no) => { const w = new Worker(new URL('./scene-worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { if (data.head) { ok(data.head); w.terminate(); } else if (data.error) no(Error(data.error)); else onProgress(data.progress * .8); }; w.onerror = no; w.postMessage({ url: new URL(`${base}scene/resort.bin`, document.baseURI).href, size: __SCENE_BYTES__ }); });
+  const head = await new Promise((ok, no) => { const w = new Worker(new URL('./scene-worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { if (data.head) { ok(data.head); w.terminate(); } else if (data.error) no(Error(data.error)); else onProgress(data.progress * .8); }; w.onerror = no; w.postMessage({ url: new URL(`${base}scene/resort.bin${__V__}`, document.baseURI).href, size: __SCENE_BYTES__ }); });
   await Promise.all(all); onProgress(.86);
 
   const G = head.ground, sunDir = new Vector3(...head.sun); U.uSunDir.value.copy(sunDir);
