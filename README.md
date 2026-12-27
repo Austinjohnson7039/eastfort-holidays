@@ -15,7 +15,7 @@ npm start
 
 ## Change your details
 
-Everything is in `site.config.js`: phone, WhatsApp, email, map link, rates, number of rooms and guests per room, and the name of the waterfall in the nearby attractions section. Run `npm run build` and restart after editing.
+Everything is in `site.config.js`: phone, WhatsApp, email, map link, rates, number of rooms and guests per room, the name of the waterfall, and the list of nearby attractions (to add your own photo of a place, put it in `public/photos` and write its file name next to that place). Run `npm run build` and restart after editing.
 
 ## How booking works
 
@@ -46,3 +46,7 @@ Use HTTPS.
 - `npm run dev` starts the editable version on port 5183 with `npm start` running alongside for booking.
 - `npm test` checks the booking rules and the automatic picture quality.
 - `scene/build.mjs` models the resort and `npm run bake` works out its lighting (about three minutes). `scene/textures.py` needs the original resort photos in `refs`, which are not in the repository, and so does `scene/wings.py`, which makes the wings wall. `scene/remux.py` takes the sound out of a phone video and readies it for the web. After moving anything, run `node scene/clearance.mjs` to check that the camera still has room along the walk. `lab.html` is a test page for rendering the still images in `public/posters`.
+
+## Photo credits
+
+`public/photos/poomala-dam-*.webp` ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) and `public/photos/poomala-lake-*.webp` ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) are by Manojk on Wikimedia Commons ([dam](https://commons.wikimedia.org/wiki/File:Poomala_Image0165.jpg), [lake](https://commons.wikimedia.org/wiki/File:Poomala.jpg)), cropped, with the colours of the first adjusted. All other photos belong to the resort.

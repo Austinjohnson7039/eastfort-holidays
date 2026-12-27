@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { gzipSync } from 'node:zlib'; import os from 'node:os';
-import { buildScene, SUN, POOL, FALL, FIRE, RAIN, GROUND, rnd } from './build.mjs';
-const GW = 448, GH = 616, PI = Math.PI, SKIP = new Set(['glass', 'glow']), THIN = new Set(['fabric', 'win', 'mural', 'wings', 'chef', 'tiles']);
+import { buildScene, SUN, POOL, FALL, FIRE, GROUND, rnd } from './build.mjs';
+const GW = 560, GH = 518, PI = Math.PI, SKIP = new Set(['glass', 'glow']), THIN = new Set(['fabric', 'win', 'mural', 'wings', 'chef', 'tiles']);
 const S = buildScene(), names = Object.keys(S.bags), plants = Object.keys(S.inst).filter((k) => k !== 'tuft');
 const toLin = (c) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
 // sample list: [pos, normal] for vertices, ground texels, plants
@@ -31,7 +31,7 @@ if (isMainThread) {
   for (let i = 0; i < N * 3; i++) { sky[i] += sky2[i]; lamp[i] += lamp2[i]; } heal(sky); heal(lamp); writeFileSync(CF, Buffer.concat([Buffer.from(sky.buffer), Buffer.from(lamp.buffer)])); }
   const enc = (v, m) => Math.max(0, Math.min(255, Math.round(Math.sqrt(Math.max(0, v) / m) * 255)));
   // pack
-  const head = { sun: SUN.toArray(), groups: S.groups, pool: POOL, fall: FALL, fire: FIRE, rain: RAIN, ground: GROUND, gw: GW, gh: GH, meshes: {}, veg: {}, inst: {}, halos: S.lamps.filter((l) => l.halo > 0).map((l) => [...l.p.map((v) => +v.toFixed(2)), l.halo, ...l.c.map((v) => +v.toFixed(2))]), bulbs: S.festoonBulbs.map((p) => p.map((v) => +v.toFixed(3))) }, parts = []; let size = 0;
+  const head = { sun: SUN.toArray(), groups: S.groups, pool: POOL, fall: FALL, fire: FIRE, ground: GROUND, gw: GW, gh: GH, meshes: {}, veg: {}, inst: {}, halos: S.lamps.filter((l) => l.halo > 0).map((l) => [...l.p.map((v) => +v.toFixed(2)), l.halo, ...l.c.map((v) => +v.toFixed(2))]), bulbs: S.festoonBulbs.map((p) => p.map((v) => +v.toFixed(3))) }, parts = []; let size = 0;
   // planar + delta coding: the worker in the browser undoes this in a few ms, and gzip gets far more to work with
   const push = (ta, st = 1) => { const wide = ta.BYTES_PER_ELEMENT, n = ta.length, c = n / st, u = wide === 4 ? new Uint32Array(ta.buffer, ta.byteOffset, n) : wide === 2 ? new Uint16Array(ta.buffer, ta.byteOffset, n) : new Uint8Array(ta.buffer, ta.byteOffset, n), out = new Uint8Array(n * wide), M = wide === 4 ? 0xffffffff : wide === 2 ? 0xffff : 0xff; let o = 0;
     for (let k = 0; k < st; k++) { let prev = 0; for (let i = 0; i < c; i++) { const v = u[i * st + k]; let d = (v - prev) >>> 0; if (wide > 1) { d = wide === 2 ? (d << 16 >> 16) : d | 0; d = ((d << 1) ^ (d >> 31)) >>> 0; } d = (d & M) >>> 0; prev = v; for (let b = 0; b < wide; b++) out[o + i + b * c] = d >>> (8 * b) & 255; } o += c * wide; } parts.push(out); const at = size; size += out.length; return [at, n, st, wide]; };

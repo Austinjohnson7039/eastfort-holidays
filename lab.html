@@ -9,6 +9,6 @@ window.shot=async(s,n,ww=1280,h=720,d=1,side=0)=>{w.setDpr(d);w.size(ww,h);w.jum
 const save=async(n)=>{const b=await new Promise(r=>c.toBlob(r,'image/webp',.8));await fetch('/__shot?poster=1&n='+n,{method:'POST',body:b})};
 const at=(p,t,f,d,e,l,asp)=>{w.setTime(d,e,l);const m=w.camera;m.clearViewOffset();m.position.set(...p);m.lookAt(...t);m.fov=f;m.aspect=asp;m.updateProjectionMatrix();w.renderer.render(w.scene,m)};
 window.posters=async()=>{const{STOPS}=await import('./src/path.js');w.setDpr(1);for(let i=0;i<STOPS.length;i++){for(const[k,W,H,s]of[['',1600,900,-.12],['-tall',720,1480,0]]){w.size(W,H);w.jumpSide(s);w.render(i,.016,0,0);w.render(i,.016,0,0);await save(STOPS[i]+k)}
-  if(['campfire','kitchen','hall','wings','rain','pool'].includes(STOPS[i])){w.size(960,640);w.jumpSide(0);w.render(i,.016,0,0);await save(STOPS[i]+'-card')}}
+  if(['campfire','kitchen','hall','wings','sitting','pool'].includes(STOPS[i])){w.size(960,640);w.jumpSide(0);w.render(i,.016,0,0);await save(STOPS[i]+'-card')}}
   w.size(960,640);w.jumpSide(0);w.render(0,.016,0,0);for(const[n,...v]of[['garden',[-2.4,1.75,13.2],[.5,3.3,0],50,.08,1.1,.16],['dorm',[-4.4,3.3,9.6],[.1,4.75,0],36,.5,1.25,.8],['lawn',[-1.5,1.75,25],[3.1,1.55,17.6],56,.1,1.12,.18]]){at(...v,1.5);await save(n+'-card')}return'ok'};}catch(e){window.err=e.stack;console.error(e)}
 </script>

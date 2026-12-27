@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eastfort Holidays, Poomala | Rooms, dorm, pool and party hall</title>
-<meta name="description" content="Garden view rooms, a dorm for nine, a pool with a waterfall, a rain dance, a campfire, an open kitchen and a party hall at Eastfort Holidays, Poomala. Check dates and book online.">
+<meta name="description" content="Garden view rooms, a dorm for nine, a pool with a waterfall, a poolside sitting spot, a campfire, an open kitchen and a party hall at Eastfort Holidays, Poomala. Check dates and book online.">
 <meta name="theme-color" content="#0c1f16">
-<meta property="og:title" content="Eastfort Holidays, Poomala"><meta property="og:description" content="Garden view rooms, a dorm for nine, a pool with a waterfall, a rain dance, a campfire and a party hall under the coconut palms."><meta property="og:type" content="website">
+<meta property="og:title" content="Eastfort Holidays, Poomala"><meta property="og:description" content="Garden view rooms, a dorm for nine, a pool with a waterfall, a campfire and a party hall under the coconut palms."><meta property="og:type" content="website">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" as="image" href="/posters/arrival.webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high"><link rel="preload" as="image" href="/posters/arrival-tall.webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
 <link rel="stylesheet" href="/src/style.css">
@@ -28,7 +28,7 @@
 
     <section class="stop" id="arrival"><div class="text hero">
       <h1>A green place to stay, under the palms of Poomala</h1>
-      <p>Garden view rooms, a dorm for nine, a pool, a rain dance, a campfire, an open kitchen and a party hall. Scroll to walk through the grounds.</p>
+      <p>Garden view rooms, a dorm for nine, a pool, a campfire, an open kitchen and a party hall. Scroll to walk through the grounds.</p>
       <form id="quick"><label>Stay<select id="q-stay"><option value="garden">Garden view room</option><option value="dorm">Dorm for nine</option><option value="hall">Party hall</option></select></label><label>Guests<select id="q-guests"></select></label><button class="btn">Choose dates</button></form>
     </div></section>
     <section class="stop" id="garden"><div class="text"><h2>The garden</h2><p>Swing seats, a gazebo to gather round, and painted flamingos all along one wall.</p></div></section>
@@ -36,8 +36,8 @@
     <section class="stop" id="campfire"><div class="text"><h2>The campfire</h2><p>Pull up a log, pass the guitar round, and let the evening go on as long as it likes.</p></div></section>
     <section class="stop" id="kitchen"><div class="text"><h2>The open kitchen</h2><p>Terracotta screens let the breeze through, a rope lamp hangs overhead, and our chef watches from the wall.</p></div></section>
     <section class="stop" id="hall"><div class="text"><h2>The party hall</h2><p>Birthdays, weddings, reunions, company evenings. Pick a date, tell us how many are coming, and we’ll take it from there.</p><button class="btn" data-book="hall">Ask for a date</button></div></section>
-    <section class="stop" id="wings"><div class="text"><h2>The wings wall</h2><p>Stand in the middle, spread your arms, and somebody take the picture.</p></div></section>
-    <section class="stop" id="rain"><div class="text"><h2>The rain dance</h2><p>Music on, water on, coloured lights on. It’s a few steps from the pool, so you’re wet already.</p></div></section>
+    <section class="stop" id="wings"><div class="text"><h2>The wings wall</h2><p>On the wall of the hall, on your way to the pool. Stand in the middle, spread your arms, and somebody take the picture.</p></div></section>
+    <section class="stop" id="sitting"><div class="text"><h2>A place to sit</h2><p>Deep chairs and string lights between the hall and the pool. Bring your tea out and stay a while.</p></div></section>
     <section class="stop last" id="pool"><div class="text"><h2>The pool after dark</h2><p>Green light behind the waterfall, warm lamps along the stone, and nowhere you need to be.</p><button class="btn" data-book="garden">Book your stay</button></div></section>
   </div>
 
@@ -58,9 +58,13 @@
     </div>
   </section>
 
-  <section id="nearby" class="band leaf near">
-    <div><h2>Nearby attractions</h2><h3 id="fall-name">The waterfall</h3><p>Water crashing down black rock into a pool you can stand in. Bring a towel and a change of clothes.</p><a class="btn dark" id="fall-ask" hidden>Ask us for directions</a></div>
-    <figure><video id="fall" muted loop playsinline preload="none" width="478" height="850" aria-label="People standing in the pool under a tall waterfall"></video><button type="button" id="fall-play" aria-label="Play the waterfall video"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M8 5l11 7-11 7z"/><path class="s" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button></figure>
+  <section id="nearby" class="band leaf">
+    <h2>Nearby attractions</h2>
+    <div class="near">
+      <div><h3 id="fall-name">The waterfall</h3><p>Water crashing down black rock into a pool you can stand in. Bring a towel and a change of clothes.</p><a class="btn dark" id="fall-ask" hidden>Ask us for directions</a></div>
+      <figure><video id="fall" muted loop playsinline preload="none" width="478" height="850" aria-label="People standing in the pool under a tall waterfall"></video><button type="button" id="fall-play" aria-label="Play the waterfall video"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p" d="M8 5l11 7-11 7z"/><path class="s" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button></figure>
+    </div>
+    <div id="places"></div>
   </section>
 
   <section id="book" class="band pink"><div class="lead"><h2>When would you like to come?</h2><p id="call" hidden></p></div><div><button class="btn dark" data-book="garden">Rooms</button><button class="btn dark" data-book="dorm">Dorm for nine</button><button class="btn dark" data-book="hall">Party hall</button></div></section>
