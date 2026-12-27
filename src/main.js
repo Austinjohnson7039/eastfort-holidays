@@ -2,23 +2,24 @@ import cfg from '../site.config.js';
 import { STOPS, ease } from './path.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], base = import.meta.env.BASE_URL;
-const NAMES = ['Arrival', 'Garden rooms', 'Dorm', 'Pool', 'Play area', 'Kitchen', 'Party hall', 'Evening'];
+const NAMES = ['Arrival', 'Garden', 'Rooms', 'Play area', 'Kitchen', 'Party hall', 'Pool'], END = STOPS.length - 1;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)'), walk = $('#walk'), canvas = $('#view'), stage = $('#stage'), root = document.documentElement;
 
 /* page content driven by data */
-const cards = [
-  ['garden', 'Garden view rooms', 'Rooms that open towards the lawn and the coconut palms.', 'wide', 'Book a garden room'],
-  ['dorm', 'Dorm room for nine', 'Nine beds in one room, for groups who want to stay together.', 'wide', 'Book the dorm'],
-  ['pool', 'Pool', 'For a swim at either end of the day.', '', ''],
-  ['play', 'Play area', 'Somewhere for the children to burn it off.', '', ''],
-  ['kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', '', ''],
-  ['hall', 'Party hall', 'For birthdays, weddings, reunions and company events.', 'wide', 'Ask for a date'],
-  ['arrival', 'Garden and lawn', 'Coconut palms, a red brick path and tables on the grass.', 'wide', ''],
+const cards = [ // picture, place on the walk, heading, text, size, what to book, button
+  ['garden', 'rooms', 'Garden view rooms', 'In the main house, looking out at the lawn and the coconut palms.', 'wide', 'garden', 'Book a garden room'],
+  ['dorm', 'rooms', 'Dorm room for nine', 'Nine beds in one room on the top floor, for groups who want to stay together.', 'wide', 'dorm', 'Book the dorm'],
+  ['pool', 'pool', 'Pool', 'With a stone waterfall wall that lights up after dark.', ''],
+  ['play', 'play', 'Play area', 'Somewhere for the children to burn it off.', ''],
+  ['kitchen', 'kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', ''],
+  ['hall', 'hall', 'Party hall', 'For birthdays, weddings, reunions and company events.', 'wide', 'hall', 'Ask for a date'],
+  ['lawn', 'garden', 'Garden and gazebo', 'Swing seats, a gazebo and a hand-painted wall, all under the trees.', 'wide'],
 ];
-$('#cards').innerHTML = cards.map(([id, h, p, c, b]) => `<article class="card ${c}"><a href="#${id}" data-stop="${STOPS.indexOf(id)}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="960" height="720" src="${base}posters/${id}-card.webp" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${id}">${b}</button>` : ''}</article>`).join('');
+$('#cards').innerHTML = cards.map(([img, stop, h, p, c, k, b]) => `<article class="card ${c}"><a href="#${stop}" data-stop="${stop}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="960" height="640" src="${base}posters/${img}-card.webp" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${k}">${b}</button>` : ''}</article>`).join('');
 $('#stops').innerHTML = NAMES.map((n, i) => `<li><button data-stop="${i}" aria-label="${n}"><span>${n}</span></button></li>`).join('');
-$('#contact').innerHTML = [`<span>${cfg.place}</span>`, cfg.phone && `<a href="tel:${cfg.phone.replace(/[^+\d]/g, '')}">${cfg.phone}</a>`, cfg.whatsapp && `<a href="https://wa.me/${cfg.whatsapp}">WhatsApp us</a>`, cfg.email && `<a href="mailto:${cfg.email}">${cfg.email}</a>`, cfg.mapsUrl && `<a href="${cfg.mapsUrl}">Directions</a>`].filter(Boolean).join('');
-if (cfg.phone) { $('#call').hidden = false; $('#call').innerHTML = `Or call us on <a href="tel:${cfg.phone.replace(/[^+\d]/g, '')}">${cfg.phone}</a>`; }
+const wa = cfg.whatsapp && `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(`Hello ${cfg.name}, I would like to ask about a booking.`)}`;
+$('#contact').innerHTML = [`<span>${cfg.place}</span>`, cfg.phone && `<a href="tel:${cfg.phone.replace(/[^+\d]/g, '')}">${cfg.phone}</a>`, wa && `<a href="${wa}" target="_blank" rel="noopener">WhatsApp us</a>`, cfg.email && `<a href="mailto:${cfg.email}">${cfg.email}</a>`, cfg.mapsUrl && `<a href="${cfg.mapsUrl}">Directions</a>`].filter(Boolean).join('');
+if (cfg.phone) { $('#call').hidden = false; $('#call').innerHTML = `Or call us on <a href="tel:${cfg.phone.replace(/[^+\d]/g, '')}">${cfg.phone}</a>${wa ? ` or <a href="${wa}" target="_blank" rel="noopener">message us on WhatsApp</a>` : ''}`; }
 const qs = $('#q-stay'), qg = $('#q-guests');
 const fillGuests = () => {
   const hall = qs.value === 'hall', g = cfg.stays.garden, opts = hall ? [25, 50, 100, 150, 200, 300] : Array.from({ length: qs.value === 'dorm' ? cfg.stays.dorm.maxGuests : Math.min(12, g.units * g.maxGuests) }, (_, i) => i + 1), v = opts.includes(+qg.value) ? +qg.value : hall ? 50 : qs.value === 'dorm' ? 9 : 2;
@@ -31,7 +32,7 @@ let paused = false, bk;
 const openBooking = async (o) => { bk ??= import('./booking.js'); (await bk).open(o); paused = true; $('#booking').addEventListener('close', () => { paused = false; wake(); }, { once: true }); };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-book]'), s = e.target.closest('[data-stop]');
-  if (b) openBooking({ stay: b.dataset.book }); else if (s) { e.preventDefault(); jump(+s.dataset.stop); }
+  if (b) openBooking({ stay: b.dataset.book }); else if (s) { e.preventDefault(); jump(isNaN(s.dataset.stop) ? STOPS.indexOf(s.dataset.stop) : +s.dataset.stop); }
 });
 $('#quick').addEventListener('submit', (e) => { e.preventDefault(); openBooking({ stay: qs.value, guests: +qg.value }); });
 document.addEventListener('pointerover', (e) => { if (e.target.closest?.('[data-book],#quick')) bk ??= import('./booking.js'); }, { passive: true });
@@ -39,9 +40,9 @@ document.addEventListener('pointerover', (e) => { if (e.target.closest?.('[data-
 /* scroll position -> place on the walk */
 let vh = innerHeight, step = 1, end = 1, s = 0, target = 0, world = null, visible = true, raf = 0, last = 0, mx = 0, my = 0, tx = 0, ty = 0, cur = -1, snap = false;
 const measure = () => { const a = $$('.stop'); vh = innerHeight; step = a[1].offsetTop - a[0].offsetTop; end = walk.offsetHeight; };
-const at = (i) => i * step + Math.max(0, step - vh) * (i === 7 ? .25 : .5);
+const at = (i) => i * step + Math.max(0, step - vh) * (i === END ? .25 : .5);
 const read = () => {
-  const y = scrollY; target = Math.min(7, Math.max(0, (y - at(0)) / step)); visible = y < end - 4;
+  const y = scrollY; target = Math.min(END, Math.max(0, (y - at(0)) / step)); visible = y < end - 4;
   root.classList.toggle('past', y > end - vh * .55); $('#top').classList.toggle('solid', y > end - 90);
   const n = Math.round(target);
   if (n !== cur) { cur = n; $$('#stops button').forEach((b, i) => i === n ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); if (!world) still(n); }

@@ -29,7 +29,7 @@ Bookings are stored in `data/bookings.db`. Back up the `data` folder.
 
 ## The GitHub version
 
-Every push to `main` builds the site and publishes it on GitHub Pages. GitHub cannot run the booking server, so there a guest picks dates and details, then sends them to the resort's number as a ready-written text, or calls. It does not show which dates are taken, and there is no bookings page.
+Every push to `main` builds the site and publishes it on GitHub Pages. GitHub cannot run the booking server, so there a guest picks dates and details, then sends them to the resort's number on WhatsApp or as a text, with the message already written, or calls. It does not show which dates are taken, and there is no bookings page.
 
 ## Put the full version online, with live availability
 
@@ -44,5 +44,5 @@ Use HTTPS.
 ## For developers
 
 - `npm run dev` starts the editable version on port 5183 with `npm start` running alongside for booking.
-- `npm test` checks the booking rules.
-- `scene/build.mjs` models the resort and `npm run bake` works out its lighting (about three minutes). `scene/textures.py` needs the original resort photos in `refs`, which are not in the repository. `lab.html` is a test page for rendering the still images in `public/posters`.
+- `npm test` checks the booking rules and the automatic picture quality.
+- `scene/build.mjs` models the resort and `npm run bake` works out its lighting (about three minutes). `scene/textures.py` needs the original resort photos in `refs`, which are not in the repository. After moving anything, run `node scene/clearance.mjs` to check that the camera still has room along the walk. `lab.html` is a test page for rendering the still images in `public/posters`.

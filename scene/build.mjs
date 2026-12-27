@@ -11,12 +11,13 @@ const rr = (a, b) => a + rnd() * (b - a);
 const lin = (h) => new THREE.Color(h);
 const srgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
-export const POOL = { x0: -20.5, x1: -10.5, z0: 27, z1: 33.5, depth: 1.35, y: -0.1 };
-export const GROUND = { x0: -30, x1: 34, z0: -12, z1: 58 };
-export const SUN = V(0.6, 0.47, 0.66).normalize();
+export const POOL = { x0: 13.6, x1: 21.4, z0: 15.7, z1: 28.3, depth: 1.35, y: -0.1, kids: 26.1, ladder: 20.05, lamps: [17.4, 20.9, 24.4] };
+export const FALL = { x: 21.95, z: 21.3, w: 1.9, y: 2.02 };
+export const GROUND = { x0: -30, x1: 34, z0: -12, z1: 50 };
+export const SUN = V(-0.6, 0.47, 0.66).normalize();
 
 // average linear albedo of textured materials, used for bounced light
-const AVG = { plaster: [.86, .85, .82], wood: [.27, .16, .08], pavers: [.33, .11, .08], gravel: [.17, .17, .18], chef: [.75, .62, .42], flamingo: [.08, .16, .07], tiles: [.12, .13, .13], pooltile: [.12, .42, .42], broadleaf: [.06, .2, .04] };
+const AVG = { plaster: [.86, .85, .82], wood: [.27, .16, .08], pavers: [.33, .11, .08], gravel: [.17, .17, .18], chef: [.75, .62, .42], mural: [.08, .17, .06], dash: [.04, .04, .037], bark: [.17, .13, .09], tiles: [.12, .13, .13], pooltile: [.12, .42, .42], broadleaf: [.06, .2, .04] };
 
 export function buildScene() {
   seed = 7;
@@ -61,7 +62,8 @@ export function buildScene() {
   const beam = (mat, a, b, w, h, o = {}) => { const d = b.clone().sub(a), L = d.length(), m = new THREE.Matrix4().lookAt(b, a, V(0, 1, 0)); m.setPosition(a.clone().add(b).multiplyScalar(.5)); put(mat, new THREE.BoxGeometry(w, h, L, 1, 1, Math.max(1, Math.round(L / 1))), m, { grain: 'z', ...o }); };
   const lathe = (mat, pts, x, y, z, o = {}) => put(mat, new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), o.n || 16), T(x, y, z), o);
   const lamp = (x, y, z, i, c = '#ffb870', o = {}) => { _v.set(x, y, z).applyMatrix4(stack.at(-1)); const k = lin(c); lamps.push({ p: [_v.x, _v.y, _v.z], c: [k.r * i, k.g * i, k.b * i], r: o.r || .12, day: o.day ? 1 : 0, halo: o.halo ?? .5 }); };
-  const mask = (x0, x1, z0, z1) => masks.push([x0, x1, z0, z1]);
+  const mask = (x0, x1, z0, z1) => { const m = stack.at(-1), c = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => V(x, 0, z).applyMatrix4(m)); masks.push([Math.min(...c.map((p) => p.x)), Math.max(...c.map((p) => p.x)), Math.min(...c.map((p) => p.z)), Math.max(...c.map((p) => p.z))]); };
+  const grow = (k, p) => { const m = stack.at(-1), q = V(p[0], p[1], p[2]).applyMatrix4(m); (inst[k] ??= []).push([q.x, q.y, q.z, p[3] + Math.atan2(-m.elements[2], m.elements[0]), ...p.slice(4)]); }; // a plant or block at the current origin
 
   // wall along x (axis 'x') or z (axis 'z') with rectangular openings [a0,a1,y0,y1]
   function wall(mat, axis, c, a0, a1, y0, y1, th, holes = [], o = {}) {
@@ -119,15 +121,18 @@ export function buildScene() {
   function festoon(a, b, sag, n, o = {}) { // string of bulbs on a catenary
     let prev = null; const pts = []; const N = Math.max(8, n);
     for (let i = 0; i <= N; i++) { const t = i / N, p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t); if (prev) rod('paint', prev, p, .007, { tint: '#1b1b1a', n: 3 }); prev = p; if (i && i < N) pts.push(p); }
-    pts.forEach((p, i) => { rod('paint', p, V(p.x, p.y - .06, p.z), .014, { tint: '#1b1b1a', n: 4 }); bulb(p.x, p.y - .095, p.z); festoonBulbs.push([p.x, p.y - .095, p.z]); if (i % 2 === (o.odd || 0)) lamp(p.x, p.y - .12, p.z, o.i || .85, '#ffb161', { r: .1, halo: 0 }); });
+    pts.forEach((p, i) => { rod('paint', p, V(p.x, p.y - .06, p.z), .014, { tint: '#1b1b1a', n: 4 }); bulb(p.x, p.y - .095, p.z); festoonBulbs.push(V(p.x, p.y - .095, p.z).applyMatrix4(stack.at(-1)).toArray()); if (i % 2 === (o.odd || 0)) lamp(p.x, p.y - .12, p.z, o.i || .85, '#ffb161', { r: .1, halo: 0 }); });
   }
   const festoonBulbs = [];
 
-  /* ───────── paths, decks, gravel ───────── */
-  const paver = (x0, x1, z0, z1) => { box('pavers', (x0 + x1) / 2, .02, (z0 + z1) / 2, x1 - x0, .06, z1 - z0, { uv: 1.6, uv0: 0, seg: .4 }); const k = '#8f8b80'; for (const [cx, cz, w, d] of [[x0 - .06, (z0 + z1) / 2, .12, z1 - z0], [x1 + .06, (z0 + z1) / 2, .12, z1 - z0]]) box('plaster', cx, .03, cz, w, .1, d, { tint: k, seg: .8 }); mask(x0 - .15, x1 + .15, z0, z1); };
-  paver(-1.3, 1.3, 3.2, 39); box('pavers', 0, .015, 2.6, 13.5, .06, 1.6, { uv: 1.6, uv0: 0, seg: .4 }); mask(-6.9, 6.9, 0, 3.4);
+  /* ───────── paths ───────── */
+  const kerb = (x, z, w, d) => box('plaster', x, .03, z, w, .1, d, { tint: '#8f8b80', seg: .8 });
+  const paver = (x0, x1, z0, z1) => { box('pavers', (x0 + x1) / 2, .02, (z0 + z1) / 2, x1 - x0, .06, z1 - z0, { uv: 1.6, uv0: 0, seg: .4 }); mask(x0 - .15, x1 + .15, z0 - .1, z1 + .1); };
+  // from the front steps to a crossing path: left to the hall, right to the play area and pool
+  const PW = 1.1, CZ0 = 13.2, CZ1 = 15.1; paver(-PW, PW, 3.2, CZ0); paver(-12.9, 10.6, CZ0, CZ1); for (const s of [-1, 1]) kerb(s * (PW + .06), (3.4 + CZ0) / 2, .12, CZ0 - 3.4); kerb((-12.9 - PW) / 2, CZ0 - .06, 12.9 - PW, .12); kerb((PW + 10.6) / 2, CZ0 - .06, 10.6 - PW, .12); kerb(-1.15, CZ1 + .06, 23.5, .12);
+  box('pavers', 0, .015, 2.6, 13.5, .06, 1.6, { uv: 1.6, uv0: 0, seg: .4 }); mask(-6.9, 6.9, 0, 3.4);
   const slabs = (pts) => pts.forEach(([x, z, w = 1.05, d = .8, ry = 0]) => { soft('plaster', x, .03, z, w, .07, d, .015, { tint: '#b9b3a4', q: 1, ry: ry + (rnd() - .5) * .08, jitter: .16, uv: 1.4 }); mask(x - w / 2, x + w / 2, z - d / 2, z + d / 2); });
-  slabs(Array.from({ length: 8 }, (_, i) => [-2.2 - i * 1.22, 12.5, .9, 1.25])); slabs(Array.from({ length: 6 }, (_, i) => [-2.2 - i * 1.15, 24.2 + i * .42, .88, 1.2, -.3])); slabs(Array.from({ length: 6 }, (_, i) => [2.2 + i * 1.2, 31.5, .9, 1.25])); slabs(Array.from({ length: 9 }, (_, i) => [2.2 + i * 1.2, 12, .9, 1.35]));
+  slabs(Array.from({ length: 9 }, (_, i) => [6.9 + i * .28, 24.6 + i * 1.22, 1.15, .8, -.2])); slabs(Array.from({ length: 4 }, (_, i) => [7.2 + i * .85, 12.4 - i * .72, .8, .9, .7]));
 
   /* ───────── the house (from the front photo) ───────── */
   {
@@ -144,105 +149,116 @@ export function buildScene() {
     box('plaster', 0, 3.27, .95, 6.45, .26, 1.85, { tint: W, seg: .4 }); box('plaster', 0, 5.88, 1.65, 6.3, .52, .34, { tint: W, seg: .4 }); box('plaster', 0, 3.0, 1.65, 6.3, .32, .32, { tint: W, seg: .4 });
     for (const x of [-2.98, 2.98]) box('plaster', x, 5.88, .8, .32, .52, 1.6, { tint: W, seg: .4 });
     box('wood', 0, 3.41, .85, 5.9, .03, 1.5, { tint: '#c9a27a', seg: .5 });
-    for (const y of [4.38, 3.55]) box('paint', 0, y, 1.72, 5.7, .06, .06, { tint: '#ffffff', seg: 1 });
-    for (let x = -2.72; x < 2.75; x += .125) if (Math.abs(x) > .17) box('paint', x, 3.96, 1.72, .022, .82, .022, { tint: '#fdfdfb', seg: 2 });
-    // sliding doors: left room open to the garden, right room glowing behind curtains
-    const frame = (x0, x1, y0, y1, z, t = '#6a4526') => { box('wood', (x0 + x1) / 2, y1 - .04, z, x1 - x0, .08, .14, { tint: t, seg: 1 }); for (const x of [x0 + .04, x1 - .04]) box('wood', x, (y0 + y1) / 2, z, .08, y1 - y0, .14, { tint: t, grain: 'y', seg: .8 }); };
-    frame(-2.75, -.35, 3.4, 5.6, 0); frame(.35, 2.75, 3.4, 5.6, 0); box('wood', 1.55, 4.5, 0, .07, 2.2, .1, { tint: '#6a4526', grain: 'y' }); box('glass', 1.55, 4.5, .02, 2.3, 2.1, .01, { seg: 2 });
-    curtain('win', .42, 2.68, 3.42, 5.55, -.12, { tint: '#b8854e', amp: .05 });
-    curtain('fabric', -2.98, -2.42, 3.42, 5.62, -.2, { tint: '#efe6d2', amp: .05, folds: 5 }); curtain('fabric', -.68, -.16, 3.42, 5.62, -.2, { tint: '#efe6d2', amp: .05, folds: 5 });
+    for (const y of [4.38, 3.55]) box('gloss', 0, y, 1.72, 5.7, .065, .065, { tint: '#1f7a48', seg: 1 });
+    for (let x = -2.72; x < 2.75; x += .125) if (Math.abs(x) > .17) box('gloss', x, 3.96, 1.72, .022, .82, .022, { tint: '#1c5c3a', seg: 2 });
+    // sliding doors with patterned curtains drawn behind them
+    const frame = (x0, x1, y0, y1, z, t = '#efe6cd') => { box('paint', (x0 + x1) / 2, y1 - .04, z, x1 - x0, .08, .14, { tint: t, seg: 1 }); for (const x of [x0 + .04, x1 - .04]) box('paint', x, (y0 + y1) / 2, z, .08, y1 - y0, .14, { tint: t, seg: .8 }); };
+    for (const s of [-1, 1]) { frame(s * 1.55 - 1.2, s * 1.55 + 1.2, 3.4, 5.6, 0, '#efe6cd'); for (const q of [-.4, .4]) box('paint', s * 1.55 + q, 4.5, 0, .07, 2.2, .1, { tint: '#efe6cd' }); box('glass', s * 1.55, 4.5, .02, 2.3, 2.1, .01, { seg: 2 }); }
+    curtain('win', .42, 2.68, 3.42, 5.55, -.12, { tint: '#8a6647', amp: .05 }); curtain('win', -2.68, -.42, 3.42, 5.55, -.12, { tint: '#8a6647', amp: .05 });
     // ground floor doors and louvred windows
     for (const s of [-1, 1]) {
       const x = s * 1.5; frame(x - .5, x + .5, .45, 2.65, .02, '#f2eee4'); at(T(x - .42, 0, .03), () => { box('paint', .42, 1.52, 0, .84, 2.1, .05, { tint: '#f6f2e8', seg: .5 }); for (const [yy, hh] of [[.98, .7], [1.98, .9]]) for (const xx of [.22, .62]) soft('paint', xx, yy, .03, .27, hh, .03, .012, { tint: '#ece6d8', q: 1 }); ball('metal', .78, 1.4, .05, .03, { tint: '#c9a85c', n: 8 }); });
-      for (const [a, b, y0, y1] of [[s * 2.5 - .22, s * 2.5 + .22, .75, 2.6], [s * 4.7 - .4, s * 4.7 + .4, .95, 2.6], [s * 4.725 - .275, s * 4.725 + .275, 3.7, 5.55]]) { frame(a, b, y0, y1, .02, '#f2eee4'); put('win', new THREE.PlaneGeometry(b - a - .1, y1 - y0 - .06), T((a + b) / 2, (y0 + y1) / 2, -.03), { tint: '#c79055' }); for (let y = y0 + .12; y < y1 - .1; y += .14) box('paint', (a + b) / 2, y, .03, b - a - .12, .012, .05, { tint: '#ffffff', seg: 3 }); }
+      for (const [a, b, y0, y1] of [[s * 2.5 - .22, s * 2.5 + .22, .75, 2.6], [s * 4.7 - .4, s * 4.7 + .4, .95, 2.6], [s * 4.725 - .275, s * 4.725 + .275, 3.7, 5.55]]) { frame(a, b, y0, y1, .02, '#f2eee4'); put('win', new THREE.PlaneGeometry(b - a - .1, y1 - y0 - .06), T((a + b) / 2, (y0 + y1) / 2, -.03), { tint: '#8a7455' }); for (let y = y0 + .12; y < y1 - .1; y += .14) box('paint', (a + b) / 2, y, .03, b - a - .12, .012, .05, { tint: '#ffffff', seg: 3 }); }
       lamp(s * 2.5, 1.7, .25, .9, '#ffb870', { r: .3, halo: 0 }); lamp(s * 4.7, 1.7, .3, 1.2, '#ffb870', { r: .3, halo: 0 }); lamp(s * 4.72, 4.6, .3, .9, '#ffb870', { r: .3, halo: 0 });
       cyl('metal', s * .72, 2.35, .16, .05, .05, .22, { tint: '#8a6a35' }); ball('glow', s * .72, 2.35, .2, .04, { tint: '#ffcf8c' }); lamp(s * .72, 2.3, .34, 2.2, '#ffb870', { r: .06, halo: .55 });
       cyl('glow', s * 1.5, 5.6, .85, .09, .09, .02, { tint: '#ffe0b0' }); lamp(s * 1.5, 5.5, .85, 3, '#ffc27e', { halo: .35 });
     }
-    lamp(1.55, 4.5, .35, 2.4, '#ffb067', { r: .5, halo: 0 }); cyl('glow', 0, 2.8, .85, .1, .1, .02, { tint: '#ffe0b0' }); lamp(0, 2.7, .85, 3.4, '#ffc27e', { halo: .3 });
+    for (const s of [-1, 1]) lamp(s * 1.55, 4.5, .35, 1.9, '#ffb067', { r: .5, halo: 0 }); cyl('glow', 0, 2.8, .85, .1, .1, .02, { tint: '#ffe0b0' }); lamp(0, 2.7, .85, 3.4, '#ffc27e', { halo: .3 });
     // roofs: main hip and the gabled porch roof with its white fretwork
     const e = 6.12, y1 = 8.35, a = V(-7, e, .9), b = V(7, e, .9), c = V(7, e, -8.9), d = V(-7, e, -8.9), r0 = V(-2.4, y1, -4), r1 = V(2.4, y1, -4);
-    roof([a, b, r1, r0]); roof([b, c, r1]); roof([c, d, r0, r1]); roof([d, a, r0]);
+    const HR = { tint: '#a9d0c5' }; roof([a, b, r1, r0], HR); roof([b, c, r1], HR); roof([c, d, r0, r1], HR); roof([d, a, r0], HR);
     const p0 = V(-3.9, 6.14, 2.75), p1 = V(3.9, 6.14, 2.75), g0 = V(-.95, 7.92, 1.05), g1 = V(.95, 7.92, 1.05), t = V(0, 8.62, 1.05), k = V(0, 8.62, -3.9);
-    roof([p0, p1, g1, g0]); roof([p1, V(3.9, 6.14, -1.5), k, t, g1]); roof([V(-3.9, 6.14, -1.5), p0, g0, t, k]);
+    roof([p0, p1, g1, g0], HR); roof([p1, V(3.9, 6.14, -1.5), k, t, g1], HR); roof([V(-3.9, 6.14, -1.5), p0, g0, t, k], HR);
     put('paint', polyGeo([g0.clone().add(V(.08, 0, -.05)), g1.clone().add(V(-.08, 0, -.05)), t.clone().add(V(0, -.06, -.05))], .5), I4, { tint: '#fdfcf8' });
     for (let i = -5; i <= 5; i++) { const x = i * .16, h = .7 * (1 - Math.abs(x) / .95); if (h > .08) box('paint', x, 7.92 + h / 2, 1.09, .05, h, .04, { tint: '#ffffff', seg: 1 }); }
     beam('paint', g0.clone().add(V(-.1, -.02, .06)), t.clone().add(V(0, .05, .06)), .06, .12, { tint: '#ffffff' }); beam('paint', g1.clone().add(V(.1, -.02, .06)), t.clone().add(V(0, .05, .06)), .06, .12, { tint: '#ffffff' }); lathe('paint', [[.0, .42], [.02, .3], [.05, .2], [.02, .12], [.06, 0]], 0, 8.6, 1.08, { tint: '#ffffff', n: 8 });
     for (const [q, w] of [[a, b], [b, c], [d, a], [p0, p1], [p1, V(3.9, 6.14, .9)], [V(-3.9, 6.14, .9), p0]]) beam('paint', q.clone().add(V(0, -.09, 0)), w.clone().add(V(0, -.09, 0)), .05, .2, { tint: '#fbf9f3' });
+  }
 
-    /* upstairs garden-view room */
-    box('wood', -3, 3.38, -3.45, 5.8, .04, 6.7, { uv: 1.5, seg: .35, tint: '#e3c39c' }); box('plaster', -3, 6.08, -3.45, 5.8, .06, 6.7, { tint: '#fffdf8', seg: .45 }); wall('plaster', 'z', -.05, -6.9, -.1, 3.4, 6.1, .1, [], { tint: '#f2ecdf' }); wall('plaster', 'x', -6.85, -5.9, 0, 3.4, 6.1, .1, [], { tint: '#2f5643' });
-    for (let z = -5.3; z < -1.5; z += .16) box('wood', -5.86, 4.72, z, .05, 2.64, .09, { grain: 'y', tint: '#b98a5a', seg: .7 });
-    at(T(-4.75, 3.4, -3.4), () => {
-      box('wood', 0, .17, 0, 2.2, .2, 2.12, { tint: '#8f6038' }); for (const z of [-.72, 0, .72]) soft('fabric', -1.02, .82, z, .12, .95, .7, .05, { tint: '#3d6b50' });
-      soft('fabric', .02, .4, 0, 2.06, .3, 1.94, .08, { tint: '#fbfaf6' }); soft('fabric', .22, .56, 0, 1.7, .14, 2.12, .065, { tint: '#ffffff', puff: .03, q: 5 }); soft('fabric', .68, .6, 0, .62, .12, 2.16, .055, { tint: '#35634a', q: 4 });
-      for (const z of [-.48, .48]) { pillow(-.72, .68, z, .42, .72, { tint: '#ffffff', rz: .45 }); pillow(-.52, .68, z, .36, .62, { tint: '#f1e7d2', rz: .5 }); } pillow(-.34, .68, 0, .28, .5, { tint: '#e58fa0', rz: .55 });
-      for (const z of [-1.42, 1.42]) { box('wood', -.82, .27, z, .42, .5, .48, { tint: '#8f6038' }); cyl('gloss', -.82, .62, z, .07, .04, .2, { tint: '#e9e2d0' }); cyl('glow', -.82, .84, z, .15, .11, .22, { tint: '#ffdcae', open: true, n: 18 }); lamp(-.8, .86, z, 1.9, '#ffb56b', { day: 1, r: .14, halo: .35 }); }
+  /* ───────── lawn: gazebo, swings, tree bed and painted wall. Positions are read off the resort's own photos. ───────── */
+  const bench = (x, z, ry, w, o = {}) => at(T(x, o.y || 0, z, ry), () => { // slatted metal bench, back at -z
+    const c = o.tint || '#1d2b23', m = o.mat || 'paint'; for (let i = 0; i < 5; i++) box(m, 0, .45, -.18 + i * .1, w, .025, .06, { tint: c, seg: .8 }); for (let i = 0; i < 6; i++) box(m, 0, .54 + i * .085, -.25 - i * .018, w, .05, .022, { tint: c, seg: .8 });
+    for (const s of [-1, 1]) { const X = s * (w / 2 - .03); if (!o.hung) { rod(m, V(X, .02, .24), V(X, .62, .22), .018, { tint: c, n: 4 }); rod(m, V(X, .02, -.3), V(X, .45, -.22), .018, { tint: c, n: 4 }); rod(m, V(X, .02, -.3), V(X, .02, .24), .018, { tint: c, n: 4 }); } rod(m, V(X, .45, -.22), V(X, 1.0, -.35), .018, { tint: c, n: 4 }); rod(m, V(X, .64, .22), V(X, .66, -.28), .02, { tint: c, n: 4 }); if (o.hung) { rod(m, V(X, .45, .22), V(X, .64, .22), .018, { tint: c, n: 4 }); rod(m, V(X, .44, .24), V(X, .44, -.24), .022, { tint: c, n: 4 }); } }
+  });
+  const chain = (a, b) => { const d = b.clone().sub(a), n = Math.max(2, Math.round(d.length() / .062)); for (let i = 0; i < n; i++) { const p = a.clone().addScaledVector(d, (i + .5) / n), g = new THREE.TorusGeometry(.021, .0052, 4, 7); g.scale(1, 1.9, 1); put('metal', g, T(p.x, p.y, p.z, i % 2 ? .6 : 2.17), { tint: '#b9bdb8' }); } };
+  const aframe = (L, H, c = '#1f7a48') => { // green box-section swing frame, beam along x
+    beam('gloss', V(-L / 2 - .08, H, 0), V(L / 2 + .08, H, 0), .1, .11, { tint: c }); for (const s of [-1, 1]) { for (const q of [-1, 1]) { beam('gloss', V(s * L / 2, 0, q * .78), V(s * L / 2, H - .03, q * .03), .085, .1, { tint: c }); soft('plaster', s * L / 2, .02, q * .79, .34, .1, .3, .04, { tint: '#b7ac97', q: 1 }); } beam('gloss', V(s * L / 2, H * .77, -.2), V(s * L / 2, H * .77, .2), .06, .07, { tint: c }); }
+  };
+  {
+    const gx = 2.1, gz = 18.3; mask(gx - 2.15, gx + 2.15, gz - 2, gz + 2);
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) box('plaster', gx - 1.8 + i * .6, .05, gz - 1.5 + j * .6, .588, .12, .588, { tint: '#c3bcae', jitter: .12, seg: .3, uv: 1.2 }); box('plaster', gx, .03, gz, 4.3, .08, 3.7, { tint: '#8f887a', seg: .8 });
+    at(T(gx, .1, gz), () => {
+      box('paint', 0, 1.55, 0, .13, 3.1, .13, { tint: '#141715', seg: .4 }); const e = 2.24, r = 2.45, A = [V(-r, e, r), V(r, e, r), V(r, e, -r), V(-r, e, -r)], P = V(0, 3.24, 0);
+      for (let i = 0; i < 4; i++) { roof([A[i], A[(i + 1) % 4], P], { tint: '#938d82', under: 'paint', underTint: '#34362f', rib: .2 }); beam('metal', A[i].clone().add(V(0, .04, 0)), P.clone().add(V(0, .05, 0)), .16, .04, { tint: '#7d786d' }); beam('paint', V(0, 2.0, 0), A[i].clone().multiplyScalar(.93).setY(e + .05), .05, .06, { tint: '#1a1d1b' }); const m = A[i].clone().add(A[(i + 1) % 4]).multiplyScalar(.5); beam('paint', V(0, 2.0, 0), m.setY(e + .02).multiply(V(.93, 1, .93)), .045, .055, { tint: '#1a1d1b' }); beam('paint', A[i].clone().multiply(V(.62, 1, .62)).setY(e + .32), A[(i + 1) % 4].clone().multiply(V(.62, 1, .62)).setY(e + .32), .04, .05, { tint: '#1a1d1b' }); }
+      soft('metal', 0, 3.27, 0, .4, .07, .4, .03, { tint: '#524f48', q: 1 });
+      box('gloss', 0, .73, 0, 1.7, .04, .9, { tint: '#7d3328', seg: .3 }); for (const x of [-.7, .7]) for (const z of [-.36, .36]) rod('paint', V(x, 0, z), V(x, .72, z), .02, { tint: '#1d2b23' });
+      for (const x of [-.62, .62]) { bench(x, 1.02, Math.PI, 1.18); bench(x, -1.02, 0, 1.18); } bench(-1.42, 0, Math.PI / 2, .56); bench(1.42, 0, -Math.PI / 2, .56);
+      for (const s of [-1, 1]) { cyl('glow', s * .55, 2.46, 0, .075, .075, .05, { tint: '#ffd9a0', n: 12 }); lamp(s * .55, 2.3, 0, 3.1, '#ffbd78', { r: .12, halo: .42 }); }
     });
-    soft('fabric', -3.2, 3.415, -3.2, 2.9, .02, 3.4, .01, { tint: '#ddd2bb', q: 1 }); at(T(-3.55, 3.4, -1.05, 2.5), () => { soft('fabric', 0, .4, 0, .68, .16, .66, .06, { tint: '#6f9072' }); soft('fabric', 0, .72, -.3, .68, .62, .13, .06, { tint: '#6f9072', rx: -.18 }); for (const s of [-1, 1]) { soft('fabric', s * .36, .52, 0, .1, .28, .64, .045, { tint: '#6f9072' }); for (const z of [-.24, .26]) rod('wood', V(s * .28, 0, z), V(s * .26, .34, z), .02, { tint: '#8f6038' }); } pillow(0, .56, -.12, .4, .3, { tint: '#efe3c8', rx: -1.1 }); });
-    cyl('wood', -4.35, 3.72, -.72, .02, .02, .62, { tint: '#8f6038' }); cyl('wood', -4.35, 4.03, -.72, .24, .24, .03, { tint: '#a97b4a', n: 20 }); pot(-5.4, 3.4, -.62, .2, .38, '#cfc6b2');
-    (inst.areca ??= []).push([-5.4, 3.72, -.62, 1.1, .42]); cyl('fabric', -2.7, 5.55, -3.5, .3, .22, .24, { tint: '#d9bd8b', open: true, n: 18 }); ball('glow', -2.7, 5.52, -3.5, .07, { tint: '#ffe2b8' }); lamp(-2.7, 5.4, -3.5, 3.2, '#ffc07c', { day: 1, halo: .3 }); rod('paint', V(-2.7, 5.65, -3.5), V(-2.7, 6.08, -3.5), .008, { tint: '#222222' });
-    box('wood', -.2, 4.7, -3.4, .05, 1, 1.5, { tint: '#8f6038' }); box('flamingo', -.235, 4.7, -3.4, .02, .9, 1.4, { keepUV: true, seg: 3 });
+    // bench swing and round swing, facing the gazebo
+    at(T(-1.75, 0, 21.2, -.88), () => { aframe(2.5, 2.42); mask(-1.3, 1.3, -.8, .8); bench(0, 0, 0, 1.5, { hung: 1, y: .06, tint: '#1f7a48', mat: 'gloss' }); for (const s of [-1, 1]) { chain(V(s * .62, 2.36, 0), V(s * .72, .72, .2)); chain(V(s * .62, 2.36, 0), V(s * .72, .74, -.24)); } });
+    at(T(1.5, 0, 24.9, -.37), () => {
+      aframe(2.5, 2.46); mask(-1.3, 1.3, -.8, .8); chain(V(0, 2.4, 0), V(0, 2.12, 0)); const R = .93, y = 1.17, c = '#1f7a48';
+      for (const z of [-.34, .34]) put('gloss', new THREE.TorusGeometry(R, .024, 7, 44), T(0, y, z), { tint: c }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.2832; rod('gloss', V(Math.cos(a) * R, y + Math.sin(a) * R, -.34), V(Math.cos(a) * R, y + Math.sin(a) * R, .34), i % 3 ? .007 : .017, { tint: c, n: 4 }); }
+      for (const z of [-.17, 0, .17]) put('gloss', new THREE.TorusGeometry(R, .006, 4, 36), T(0, y, z), { tint: c });
+      for (let i = 0; i < 5; i++) { const a = -2.0 + i * .46; soft('fabric', Math.cos(a) * (R - .075), y + Math.sin(a) * (R - .075), 0, .43, .09, .6, .035, { tint: '#3c4145', rz: a + Math.PI / 2, q: 2 }); }
+    });
+    // leaning tree in its low concrete ring
+    const ring = (x, z, r) => { lathe('plaster', [[r + .13, 0], [r + .13, .4], [r, .4], [r, 0]], x, 0, z, { tint: '#b5ab98', n: 40 }); put('terra', new THREE.CircleGeometry(r, 28), T(x, .22, z, 0, -Math.PI / 2), { tint: '#6b4028' }); mask(x - r, x + r, z - r, z + r); }; ring(5, 22.2, 1.35); ring(3.45, 23.15, .72);
+    const limb = (p) => { for (let i = 0; i < p.length - 1; i++) { const [a, ra] = p[i], [b, rb] = p[i + 1], d = b.clone().sub(a), q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); put('bark', new THREE.CylinderGeometry(rb, ra, d.length() * 1.04, 11, 3, true), new THREE.Matrix4().compose(a.clone().addScaledVector(d, .5), q, V(1, 1, 1)), { uv: 1.1, uv0: 0 }); } };
+    limb([[V(5.05, .1, 22.3), .27], [V(4.95, .9, 22.2), .22], [V(4.6, 2, 21.95), .195], [V(4.0, 3.2, 21.6), .17], [V(3.75, 4.6, 21.5), .13], [V(3.9, 6.4, 21.4), .08]]); limb([[V(4.05, 3.1, 21.62), .13], [V(3, 3.75, 21.5), .1], [V(1.9, 3.95, 21.6), .075], [V(.9, 4.4, 21.9), .05]]); limb([[V(4.65, 1.95, 21.98), .13], [V(5.4, 3.4, 22.4), .1], [V(6.3, 4.6, 22.9), .07], [V(6.9, 5.8, 23), .05]]);
+    for (const [x, y, z, s] of [[.7, 4.2, 21.9, 1.5], [1.6, 4.5, 21.2, 1.7], [2.4, 4.3, 22.5, 1.5], [3.1, 5.2, 20.9, 1.9], [3.7, 6.2, 21.7, 2.2], [4.6, 5.4, 20.7, 1.8], [4.7, 6.9, 21.9, 2.2], [5.6, 5.0, 23.3, 1.8], [6.4, 4.9, 22.3, 1.7], [6.9, 5.9, 23.2, 2.1], [5.7, 6.3, 22.7, 2.2], [2.6, 5.9, 22.2, 1.9], [7.4, 5.1, 23.9, 1.5], [3.5, 4.3, 23, 1.2]]) grow('bush', [x, y, z, rnd() * 6, s]);
+    lamp(4.2, .55, 21.4, 2.4, '#ffd09a', { halo: 0, r: .12 }); cyl('metal', 4.2, .3, 21.35, .05, .06, .2, { tint: '#23352b', n: 8 });
+    // painted wall along the right-hand boundary, on its dark rubble plinth
+    const wx = 10.2, a = 15.8, b = 28.6, zc = (a + b) / 2, L = b - a; mask(wx - .5, wx + .6, a - .4, b + .4);
+    box('gravel', wx + .16, .38, zc, .5, .78, L, { tint: '#5d6663', uv: 4.4, seg: .4 }); box('plaster', wx + .2, 1.56, zc, .26, 1.64, L, { tint: '#2f5f3c', seg: .5 }); box('plaster', wx + .19, 2.4, zc, .32, .07, L, { tint: '#8fb56a', seg: .5 }); put('mural', new THREE.PlaneGeometry(L, 1.55, 44, 6), T(wx + .06, 1.57, zc, -Math.PI / 2), { keepUV: true });
+    for (const z of [a - .1, b + .1]) { box('plaster', wx + .14, .5, z, .46, 1, .46, { tint: '#20302a', seg: .4 }); box('plaster', wx + .14, 1.78, z, .44, 1.56, .44, { tint: '#3f7d48', seg: .4 }); }
+    for (let z = a + 1; z < b; z += 2.2) { cyl('metal', wx - .42, .1, z, .045, .06, .18, { tint: '#23352b', n: 8 }); cyl('glow', wx - .42, .2, z, .04, .04, .02, { tint: '#ffe0b0', n: 8 }); lamp(wx - .5, .3, z, 2.3, '#ffd6a0', { r: .14, halo: .12 }); }
+    rod('metal', V(9.55, 0, 20.9), V(9.55, .82, 20.9), .028, { tint: '#8d948f' }); lathe('gloss', [[0, .8], [.1, .8], [.24, .9], [.27, .97], [.25, .97], [.2, .9], [0, .86]], 9.55, 0, 20.9, { tint: '#f7f6f1', n: 20 }); rod('metal', V(9.78, .95, 20.9), V(9.7, 1.12, 20.9), .012, { tint: '#c9cfcb' });
   }
 
-  /* ───────── nine-bed dorm ───────── */
+  /* ───────── pool with the waterfall wall, ahead and to the left of the front door ───────── */
   {
-    const x0 = -21.2, x1 = -14.6, z0 = 6.9, z1 = 18.1, W = '#f4efe3', fl = .32;
-    box('plaster', (x0 + x1) / 2 + .9, .14, 12.5, x1 - x0 + 2.2, .34, z1 - z0 + .3, { tint: '#c9c0ae', seg: .6 }); mask(x0 - .4, x1 + 2.4, z0 - .4, z1 + .4);
-    box('wood', (x0 + x1) / 2 + .95, fl, 12.5, x1 - x0 + 1.9, .05, z1 - z0, { uv: 1.5, seg: .35, grain: 'z', tint: '#d8b48a' }); box('gloss', x1 + 2.15, .1, 12.5, .4, .2, 4.4, { tint: '#8f8878' });
-    wall('plaster', 'z', x0, z0, z1, fl, 4.16, .2, [], { tint: W }); wall('plaster', 'x', z0, x0, x1, fl, 3.28, .2, [], { tint: W }); wall('plaster', 'x', z1, x0, x1, fl, 3.28, .2, [], { tint: '#35604a' });
-    for (const [z, t, i] of [[z0, W, 1], [z1, '#35604a', -1]]) for (const s of [-1, 1]) { const g = polyGeo([V(x0, 3.28, z + s * .1), V(x1, 3.28, z + s * .1), V(x1, 3.3, z + s * .1), V(x0, 4.18, z + s * .1)], .6); put('plaster', s > 0 ? g : flip(g), I4, { tint: s === i ? t : W, uv0: 0 }); } box('plaster', x1, 3.2, (z0 + z1) / 2, .2, .24, z1 - z0, { tint: W, uv0: 0 }); wall('plaster', 'z', x1, z0, z1, fl, 3.1, .2, [[8.7, 16.3, fl, 2.85]], { tint: W });
-    // folded glass doors
-    for (const [z, s] of [[8.75, 1], [16.25, -1]]) for (let i = 0; i < 3; i++) at(T(x1 + .1 + (i % 2) * .02, 0, z + s * (.05 + i * .11), s * (1.35 - i * .08)), () => { box('glass', .42, 1.58, 0, .76, 2.36, .012, { seg: 3 }); for (const [a, b, w, h] of [[.42, .38, .84, .07], [.42, 2.8, .84, .07], [.03, 1.58, .06, 2.45], [.81, 1.58, .06, 2.45]]) box('paint', a, b, 0, w, h, .045, { tint: '#23352b', seg: 2 }); });
-    // timber bunk wall: four bunks = eight beds
-    const bx = -20.45, L = 2.2, linen = ['#ffffff', '#fbf7ee'];
-    for (let i = 0; i < 4; i++) for (let l = 0; l < 2; l++) {
-      const z = 8.15 + 1.1 + i * L, y = fl + (l ? 1.68 : .3);
-      box('wood', bx, y, z, 1.16, .16, L, { tint: '#c79c6c', seg: .5 }); soft('fabric', bx + .02, y + .17, z, 1.0, .2, L - .16, .06, { tint: '#fdfcf8' });
-      soft('fabric', bx + .04, y + .285, z + .28, 1.06, .1, L * .62, .045, { tint: linen[(i + l) % 2], puff: .025, q: 4 }); soft('fabric', bx + .05, y + .325, z + .72, 1.09, .07, .5, .03, { tint: ['#3d6b50', '#6f9072', '#e39aa6', '#d8b25a'][(i + l * 2) % 4], q: 3 });
-      pillow(bx - .02, y + .36, z - .72, .72, .44, { tint: '#ffffff', rx: -.25 });
-      box('wood', bx - .56, y + .72, z, .04, 1.2, L, { tint: '#b58a5b', grain: 'z', seg: .5 }); box('glow', bx - .52, y + 1.02, z - .7, .03, .07, .26, { tint: '#ffd49a' }); lamp(bx - .3, y + 1.0, z - .7, 1.15, '#ffb870', { day: 1, r: .1, halo: .16 });
-      box('wood', bx + .58, y + .12, z - .1, .035, .13, L - .5, { tint: '#c79c6c', seg: .6 }); at(T(bx + .5, y + .2, z + L / 2 - .3, Math.PI / 2), () => curtain('fabric', -.2, .2, 0, 1.22, 0, { tint: '#547a63', amp: .035, folds: 5 }));
-    }
-    for (let i = 0; i <= 4; i++) box('wood', bx + .55, fl + 1.65, 8.15 + i * L, .1, 3.3, .09, { grain: 'y', tint: '#b58a5b', seg: .5 }); box('wood', bx + .55, fl + 3.26, 12.55, .1, .12, 8.9, { grain: 'z', tint: '#b58a5b' });
-    for (const i of [1, 3]) { const z = 8.15 + i * L; for (const d of [-.2, .2]) rod('wood', V(bx + .95, fl, z + d), V(bx + .63, fl + 2.1, z + d), .025, { tint: '#8f6038', n: 6 }); for (let k = 1; k < 7; k++) { const t = k / 7; rod('wood', V(bx + .95 - .32 * t, fl + 2.1 * t, z - .2), V(bx + .95 - .32 * t, fl + 2.1 * t, z + .2), .018, { tint: '#8f6038', n: 5 }); } }
-    // ninth bed
-    at(T(-17.3, fl, 7.72), () => { box('wood', 0, .2, 0, 2.1, .2, 1.1, { tint: '#c79c6c' }); soft('fabric', 0, .38, 0, 2, .2, 1.0, .06, { tint: '#fdfcf8' }); soft('fabric', .2, .5, .02, 1.5, .1, 1.08, .045, { tint: '#ffffff', puff: .02, q: 4 }); soft('fabric', .68, .54, .03, .5, .07, 1.11, .03, { tint: '#3d6b50' }); pillow(-.72, .57, 0, .44, .7, { rz: .25 }); box('wood', -1.06, .55, 0, .06, .9, 1.1, { tint: '#b58a5b' }); cyl('metal', -.7, 1.45, -.62, .05, .05, .1, { tint: '#8a6a35' }); ball('glow', -.7, 1.38, -.56, .045, { tint: '#ffd49a' }); lamp(-.7, 1.36, -.45, 1.4, '#ffb870', { day: 1, halo: .3 }); });
-    soft('fabric', -17.2, fl + .035, 12.5, 2.5, .02, 4, .01, { tint: '#d9cdb2', q: 1 }); soft('fabric', -17.2, fl + .04, 12.5, 1.9, .02, 3.4, .01, { tint: '#7f9d83', q: 1 }); cyl('wood', -17.2, fl + .3, 12.5, .5, .5, .06, { n: 28, tint: '#a97b4a' }); cyl('wood', -17.2, fl + .15, 12.5, .1, .16, .3, { tint: '#8f6038' }); pot(-17.25, fl + .33, 12.45, .1, .16, '#dfe6da');
-    for (const [x, z, t] of [[-16.2, 11.3, '#d8b25a'], [-16.1, 13.7, '#e39aa6'], [-18.3, 13.9, '#547a63']]) soft('fabric', x, fl + .2, z, .6, .34, .6, .14, { tint: t, puff: .03, q: 4 });
-    for (let i = 0; i < 9; i++) { const y = fl + .35 + Math.floor(i / 3) * .72, x = -19.2 + (i % 3) * .72; box('wood', x, y, z1 - .36, .68, .68, .5, { tint: ['#c79c6c', '#cfa878', '#bd925f'][i % 3], seg: 1 }); cyl('metal', x + .24, y, z1 - .63, .018, .018, .03, { rx: 1.57, tint: '#c9a85c', n: 8 }); }
-    for (const z of [9.9, 12.5, 15.1]) { lathe('fabric', [[.06, .26], [.2, .2], [.3, .06], [.32, 0]], -17.4, fl + 2.15, z, { tint: '#c9a86c', n: 20 }); ball('glow', -17.4, fl + 2.2, z, .06, { tint: '#ffe0b0' }); rod('paint', V(-17.4, fl + 2.4, z), V(-17.4, 3.75, z), .008, { tint: '#222222' }); lamp(-17.4, fl + 2.02, z, 3.4, '#ffbd78', { day: 1, r: .15, halo: .42 }); }
-    // mono-pitch roof with a veranda on timber posts
-    roof([V(-11.9, 2.98, 18.7), V(-11.9, 2.98, 6.3), V(-21.8, 4.3, 6.3), V(-21.8, 4.3, 18.7)], { under: 'wood', underTint: '#e0b98c' });
-    for (const z of [6.9, 9, 16, 18.1]) box('wood', -12.6, 1.5, z, .14, 2.6, .14, { grain: 'y', tint: '#8f6038' }); for (const z of [6.9, 9, 11.3, 13.7, 16, 18.1]) beam('wood', V(-12.05, 2.83, z), V(-20.95, 4.02, z), .1, .15, { tint: '#a97b4a' }); beam('wood', V(-12.6, 2.79, 6.5), V(-12.6, 2.79, 18.5), .12, .16, { tint: '#8f6038' }); beam('paint', V(-11.88, 2.94, 6.3), V(-11.88, 2.94, 18.7), .04, .18, { tint: '#fbf9f3' });
-    lantern(-12.6, 2.55, 8.8, { drop: .3, i: 1.6 }); lantern(-12.6, 2.55, 16.2, { drop: .3, i: 1.6 });
-    for (const z of [7.6, 17.4]) { pot(-13.6, .34, z, .28, .5, '#4c5a50'); (inst.areca ??= []).push([-13.6, .78, z, rnd() * 6, .55]); }
-  }
-
-  /* ───────── pool with the flamingo mural ───────── */
-  {
-    const { x0, x1, z0, z1, depth: D } = POOL, st = '#d9d0bd', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; mask(x0 - 2.9, x1 + 1.6, z0 - 1.6, z1 + 2.7);
+    const { x0, x1, z0, z1, depth: D } = POOL, st = '#cfc5b1', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, FX = FALL.x, WZ = FALL.z, KZ = POOL.kids; mask(10.5, 24.6, 13, z1 + 2);
     const deck = (a, b, c, d) => { for (let x = a; x < b - .01; x += 1) for (let z = c; z < d - .01; z += 1) { const w = Math.min(1, b - x), h = Math.min(1, d - z); box('plaster', x + w / 2, .035, z + h / 2, w - .014, .07, h - .014, { tint: st, jitter: .1, seg: .5, uv: 1.6 }); } box('plaster', (a + b) / 2, 0, (c + d) / 2, b - a, .06, d - c, { tint: '#7f796b', seg: 1 }); };
-    deck(x0 - 2.5, x0 - .3, z0 - 1.3, z1 + 2.7); deck(x1 + .3, x1 + 1.5, z0 - 1.3, z1 + 2.7); deck(x0 - .3, x1 + .3, z0 - 1.3, z0 - .3); deck(x0 - .3, x1 + .3, z1 + .3, z1 + 2.7);
-    for (const [x, z, w, d] of [[cx, z0 - .14, x1 - x0 + .62, .34], [cx, z1 + .14, x1 - x0 + .62, .34], [x0 - .14, cz, .34, z1 - z0], [x1 + .14, cz, .34, z1 - z0]]) soft('plaster', x, .06, z, w, .08, d, .03, { tint: '#efe8d8', q: 2, seg: .5 });
+    deck(10.6, x0 - .3, 13, z1 + 1.4); deck(x0 - .3, FX, 13, z0 - .3); deck(x0 - .3, FX, z1 + .3, z1 + 1.4); deck(x1 + .3, FX + .5, z0 - .3, z1 + .3);
+    for (const [x, z, w, d] of [[cx, z0 - .14, x1 - x0 + .62, .34], [cx, z1 + .14, x1 - x0 + .62, .34], [x0 - .14, cz, .34, z1 - z0], [x1 + .14, cz, .34, z1 - z0]]) soft('plaster', x, .06, z, w, .08, d, .03, { tint: '#ece4d3', q: 2, seg: .5 });
     const face = (w, h, m) => put('pooltile', new THREE.PlaneGeometry(w, h, Math.ceil(w / .5), Math.ceil(h / .35)), m, { uv: 1.6, uv0: 0 });
     face(x1 - x0, z1 - z0, T(cx, -D, cz, 0, -Math.PI / 2)); face(x1 - x0, D + .05, T(cx, -D / 2 + .02, z0)); face(x1 - x0, D + .05, T(cx, -D / 2 + .02, z1, Math.PI)); face(z1 - z0, D + .05, T(x0, -D / 2 + .02, cz, Math.PI / 2)); face(z1 - z0, D + .05, T(x1, -D / 2 + .02, cz, -Math.PI / 2));
-    for (let i = 0; i < 4; i++) box('pooltile', x1 - .35 - i * .35, -.28 - i * .29, z0 + 1.1, .7 + i * 0, .3, 2.2, { uv: 1.6, uv0: 0 });
-    for (const x of [-18.8, -15.5, -12.2]) for (const [z, s] of [[z0 + .03, 1], [z1 - .03, -1]]) { cyl('glow', x, -.62, z, .11, .11, .03, { rx: 1.571, tint: '#c8fff2', n: 14 }); lamp(x, -.62, z + s * .25, 2.6, '#7ff0e0', { r: .2, halo: 0 }); }
-    // mural wall: texture is cropped from the resort's own photo
-    const mz = 30.2, mw = 10.8, mh = mw * 449 / 1280; box('plaster', -23.35, mh / 2 + .05, mz, .3, mh + .1, mw + .5, { tint: '#2b4436', seg: .6 }); box('plaster', -23.3, mh + .16, mz, .5, .12, mw + .8, { tint: '#cfc7b5' });
-    put('flamingo', new THREE.PlaneGeometry(mw, mh, 24, 9), T(-23.19, mh / 2 + .06, mz, Math.PI / 2), { keepUV: true });
-    for (let i = 0; i < 5; i++) { const z = mz - 4.4 + i * 2.2; lamp(-22.7, .2, z, 1.7, '#ffc88c', { r: .15, halo: 0 }); }
-    festoon(V(-23, 4.3, 24.4), V(-23, 4.3, 36), .5, 16, { i: .6 }); for (const z of [24.4, 36]) box('paint', -23.05, 2.2, z, .08, 4.4, .08, { tint: '#23352b' });
-    for (const [z, r, h, t] of [[25.4, .3, .5, '#8d6a45'], [26.7, .24, .4, '#5b5c57'], [33.6, .26, .42, '#8d6a45'], [34.9, .32, .52, '#5b5c57']]) { pot(-22.7, .07, z, r, h, t); (inst[z % 2 > 1 ? 'fern' : 'areca'] ??= []).push([-22.7, h, z, rnd() * 6, r * 1.9]); }
-    // loungers and parasols
-    for (const [i, x] of [-18.9, -17.4, -13.9, -12.4].entries()) at(T(x, .07, 35.05, Math.PI + (i % 2 ? .06 : -.06)), () => { box('wood', 0, .26, .1, .66, .05, 1.9, { grain: 'z', tint: '#c79c6c' }); for (const a of [-.28, .28]) for (const b of [-.7, .9]) box('wood', a, .12, b, .05, .26, .05, { tint: '#a97b4a' }); soft('fabric', 0, .33, .42, .62, .1, 1.22, .045, { tint: '#fbf8ef', q: 3 }); soft('fabric', 0, .52, -.48, .62, .1, .82, .045, { tint: '#fbf8ef', rx: .55, q: 3 }); pillow(0, .74, -.72, .42, .22, { tint: i % 2 ? '#e39aa6' : '#3d6b50', rx: .55 }); });
-    for (const x of [-18.15, -13.15]) { cyl('wood', x, 1.35, 35.6, .03, .025, 2.6, { tint: '#8f6038', n: 8 }); cyl('plaster', x, .1, 35.6, .28, .26, .12, { tint: '#a59f90', n: 18 }); const g = new THREE.ConeGeometry(1.55, .55, 8, 5, true), p = g.attributes.position; put('fabric', g, T(x, 2.55, 35.6, .39), { tint: '#f3ead3' }); put('fabric', flip(g.toNonIndexed()), T(x, 2.545, 35.6, .39), { tint: '#e9dec4' }); cyl('wood', x, .42, 34.7, .22, .22, .04, { n: 16 }); cyl('wood', x, .22, 34.7, .04, .04, .4, {}); cyl('gloss', x + .06, .5, 34.68, .03, .035, .12, { tint: '#f6c069', n: 8 }); }
-    for (const [x, z] of [[-9.4, 26.1], [-9.4, 34.6], [-22.4, 24.2]]) lantern(x, .62, z, { drop: .02, i: 1.3 }), box('wood', x, .15, z, .22, .3, .22, { tint: '#8f6038' });
+    for (const z of POOL.lamps) for (const [x, s] of [[x0 + .03, 1], [x1 - .03, -1]]) lamp(x + s * .25, -.62, z, 3.4, '#6df5cc', { r: .2, halo: 0 }); lamp(cx - 1.6, -.3, KZ + 1.2, 3.2, '#cfeaff', { r: .2, halo: 0 }); lamp(cx + 1.6, -.3, KZ + 1.2, 3.2, '#cfeaff', { r: .2, halo: 0 });
+    // rail between the main pool and the children's end
+    const CH = '#dfe5e3'; for (const y of [.36, -.02]) rod('metal', V(x0 + .05, y, KZ), V(x1 - .05, y, KZ), .021, { tint: CH, n: 8 }); for (let x = x0 + .35; x < x1; x += .42) rod('metal', V(x, -.3, KZ), V(x, .36, KZ), .013, { tint: CH, n: 6 });
+    // chrome ladder loops
+    for (const z of [POOL.ladder, POOL.ladder + .56]) { const c = new THREE.CatmullRomCurve3([V(x0 - .52, .07, z), V(x0 - .53, .3, z), V(x0 - .72, .58, z), V(x0 - .66, .86, z), V(x0 - .4, .98, z), V(x0 - .1, .84, z), V(x0 + .12, .5, z), V(x0 + .2, .1, z), V(x0 + .2, -.5, z)]); put('metal', new THREE.TubeGeometry(c, 34, .026, 10), I4, { tint: CH }); cyl('metal', x0 - .52, .085, z, .07, .07, .03, { tint: CH, n: 18 }); } box('metal', x0 + .22, -.06, POOL.ladder + .28, .12, .03, .5, { tint: '#6f7a78' });
+    // stepped waterfall wall: tiled stone, warm light under the coping, green light behind the water
+    at(T(FX, 0, WZ, -Math.PI / 2), () => {
+      const hAt = (x) => { const q = Math.abs(x); return q > 2.95 ? 1.1 : 1.1 + 1.13 * Math.sqrt(Math.max(0, 1 - ((q - 1.77) / 1.18) ** 2)); };
+      const front = (xs, hs, z = 0, flipX = 1) => { const M = 9, pos = [], id = []; xs.forEach((x, i) => { for (let j = 0; j <= M; j++) pos.push(x, hs[i] * j / M, z); }); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < M; j++) { const k = i * (M + 1) + j; id.push(k, k + M + 1, k + 1, k + M + 1, k + M + 2, k + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(id); g.computeVertexNormals(); put('dash', g, I4, { uv: 1.6, uv0: 0 }); };
+      const arc = Array.from({ length: 11 }, (_, i) => 1.77 + 1.18 * Math.cos(i / 10 * Math.PI / 2)), seq = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+      front(seq(-3.8, -2.95, 3), Array(4).fill(1.1)); front(arc.map((x) => -x), arc.map(hAt)); front(seq(-1.77, 1.77, 12), Array(13).fill(2.55)); front([...arc].reverse(), [...arc].reverse().map(hAt)); front(seq(2.95, 3.8, 3), Array(4).fill(1.1));
+      for (const s of [-1, 1]) { box('dash', s * 3.79, .55, -.28, .02, 1.1, .56, { uv: 1.6 }); box('dash', s * 1.76, 2.39, -.28, .02, .32, .56, { uv: 1.6 }); }
+      box('plaster', 0, .55, -.58, 7.6, 1.1, .04, { tint: '#3a3833', seg: 1 }); box('plaster', 0, 1.7, -.58, 3.6, 1.7, .04, { tint: '#3a3833', seg: 1 });
+      const C = '#d8ccb4', G = '#ffab45', top = (p, q) => { beam('plaster', p.clone().setZ(-.24), q.clone().setZ(-.24), .7, .085, { tint: C }); const d = q.clone().sub(p).normalize(), n = V(d.y, -d.x, 0).multiplyScalar(.062); beam('glow', p.clone().add(n).setZ(.03), q.clone().add(n).setZ(.03), .02, .022, { tint: G }); };
+      top(V(-3.86, 1.14, 0), V(-2.93, 1.14, 0)); top(V(2.93, 1.14, 0), V(3.86, 1.14, 0)); top(V(-1.83, 2.59, 0), V(1.83, 2.59, 0));
+      for (let i = 0; i < 10; i++) { const p = V(-arc[i], hAt(arc[i]) + .04, 0), q = V(-arc[i + 1], hAt(arc[i + 1]) + .04, 0); top(p, q); top(V(-q.x, q.y, 0), V(-p.x, p.y, 0)); }
+      for (const [x, y] of [[-3.4, .95], [3.4, .95], [-2.66, 1.6], [2.66, 1.6], [-2.05, 2.02], [2.05, 2.02], [-1.3, 2.38], [1.3, 2.38], [-.45, 2.4], [.45, 2.4]]) lamp(x, y, .24, .62, '#ff9a3c', { r: .12, halo: .1 });
+      for (const x of [-3.2, -1.62, 1.62, 3.2]) { cyl('metal', x, .13, .14, .05, .05, .2, { tint: '#2b2a26', n: 10 }); cyl('glow', x, .24, .14, .04, .04, .02, { tint: '#ffc36e', n: 10 }); lamp(x, .3, .2, 1.1, '#ff9f48', { r: .06, halo: .16 }); }
+      box('metal', 0, 2.07, .05, FALL.w + .16, .05, .16, { tint: '#8b928f' }); box('glow', 0, 2.035, .09, FALL.w, .03, .1, { tint: '#8bff1f' });
+      for (const x of [-.62, 0, .62]) { lamp(x, 1.86, .3, 1.7, '#6cff2e', { r: .12, halo: .2 }); lamp(x, .12, .62, .7, '#8dffb8', { r: .15, halo: 0 }); }
+    });
+    // slatted screen behind it, carrying the sign
+    for (let z = 13.5; z < 30.2; z += .19) { const h = Math.abs(z - WZ) < 4.3 ? 5.3 : 3.1; box('terra', 23.86, h / 2, z, .05, h, .1, { tint: '#2a221a', seg: 1.05 }); } box('terra', 23.95, 1.55, 21.8, .03, 3.1, 16.8, { tint: '#15110d', seg: .8 }); box('terra', 23.95, 4.2, WZ, .03, 2.2, 8.6, { tint: '#15110d', seg: .6 });
+    for (const [z, y, c, i] of [[WZ - 1.5, 4.1, '#ff9a35', 3], [WZ, 4.2, '#ff9a35', 3.4], [WZ + 1.5, 4.1, '#ff9a35', 3], [WZ - 2.45, 3.5, '#4dff55', 1.5], [WZ + 2.45, 3.5, '#4dff55', 1.5]]) lamp(23.25, y, z, i, c, { r: .3, halo: 0 });
+    // retaining steps, tiled end wall and mesh fence at the children's end
+    box('plaster', 22.95, .45, 27.4, 1.2, .9, 4.4, { tint: '#aea58f', seg: .5 }); box('plaster', 23.3, .68, 27.4, .62, 1.36, 4.4, { tint: '#b7ae98', seg: .5 });
+    const ez = z1 + 1.55; box('dash', 17.4, .6, ez + .12, 12.6, 1.2, .24, { uv: 1.6, uv0: 0, seg: .4 }); box('plaster', 17.4, 1.24, ez + .12, 12.8, .08, .34, { tint: '#d8ccb4', seg: .6 }); for (let x = 11.2; x < 24; x += 2.1) rod('metal', V(x, 1.2, ez + .12), V(x, 2.95, ez + .12), .03, { tint: '#8f9894', n: 6 }); rod('metal', V(11.2, 2.92, ez + .12), V(23.8, 2.92, ez + .12), .022, { tint: '#8f9894' }); for (let x = 9.6; x < 23.8; x += .3) for (const s of [-1, 1]) { const u = s > 0 ? x : x + 1.65, v = s > 0 ? x + 1.65 : x; if (Math.min(u, v) < 11.2 || Math.max(u, v) > 23.8) continue; rod('metal', V(u, 1.28, ez + .12), V(v, 2.92, ez + .12), .005, { tint: '#8f9894', n: 3 }); }
+    for (const [z, k] of [[14.2, 'areca'], [15.2, 'fern'], [16, 'areca'], [16.9, 'heliconia'], [25.9, 'fern']]) { grow(k, [23, .02, z, rnd() * 6, rr(.8, 1.15)]); } for (const z of [14.6, 16.4]) { lamp(22.6, .3, z, 1.6, '#ffb45e', { r: .08, halo: .2 }); cyl('glow', 22.6, .2, z, .035, .035, .03, { tint: '#ffd49a', n: 8 }); }
+    for (const [x, z, r, h, t] of [[11.3, 16.6, .3, .5, '#5b5c57'], [11.3, 27.6, .32, .55, '#5b5c57'], [12.6, 29.2, .28, .46, '#8d6a45']]) { pot(x, .07, z, r, h, t); grow('areca', [x, h, z, rnd() * 6, r * 1.9]); }
+    for (const [x, z] of [[11.1, 15.6], [12.9, 14.0], [11.1, 24.2]]) { box('wood', x, .15, z, .22, .3, .22, { tint: '#8f6038' }); lantern(x, .62, z, { drop: .02, i: 1.2 }); }
   }
 
   /* ───────── play area ───────── */
-  {
+  at(T(14.4, 0, 5.4, 1.683), () => at(T(-1.2, 0, -46.6), () => {
     const S = '#d8bf8e'; cyl('plaster', 1.2, .02, 46.6, 5.4, 5.4, .05, { tint: S, n: 48, hs: 1, uv: 1 }); put('plaster', new THREE.RingGeometry(0.01, 5.4, 48, 10), T(1.2, .05, 46.6, 0, -Math.PI / 2), { tint: S, uv: 1 }); mask(-4.2, 6.6, 41.2, 52); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; cyl('wood', 1.2 + Math.cos(a) * 5.45, .08, 46.6 + Math.sin(a) * 5.45, .16, .15, .26 + rnd() * .08, { tint: '#a97b4a', n: 8 }); }
     // tower + slide
     at(T(-.9, .05, 47.4, .32), () => {
@@ -253,46 +269,45 @@ export function buildScene() {
       for (const s of [-.35, .35]) rod('wood', V(s, 0, 1.7), V(s, 1.4, .85), .03, { tint: '#8f6038' }); for (let k = 1; k < 6; k++) rod('wood', V(-.35, k * .235, 1.7 - k * .143), V(.35, k * .235, 1.7 - k * .143), .025, { tint: '#d9798b' });
     });
     // swings
-    at(T(3.6, .05, 47.2, -.5), () => { for (const x of [-1.7, 1.7]) for (const s of [-1, 1]) beam('wood', V(x + Math.sign(x) * .18, 0, s * .95), V(x, 2.45, 0), .1, .1, { tint: '#c79c6c' }); beam('wood', V(-1.95, 2.48, 0), V(1.95, 2.48, 0), .12, .12, { tint: '#c79c6c' }); for (const [x, c, a] of [[-.75, '#2f7a55', .14], [.75, '#d9798b', -.1]]) at(T(x, 2.44, 0, 0, a), () => { for (const s of [-.2, .2]) rod('fabric', V(s, 0, 0), V(s, -1.95, 0), .012, { tint: '#cdb98c' }); box('gloss', 0, -1.96, 0, .46, .035, .2, { tint: c }); }); });
+    at(T(3.6, .05, 47.2, -.5), () => { for (const x of [-1.7, 1.7]) for (const s of [-1, 1]) beam('gloss', V(x + Math.sign(x) * .18, 0, s * .95), V(x, 2.45, 0), .1, .1, { tint: '#eef0ec' }); beam('gloss', V(-1.95, 2.48, 0), V(1.95, 2.48, 0), .12, .12, { tint: '#eef0ec' }); for (const [x, c, a] of [[-.75, '#2f7a55', .14], [.75, '#d9798b', -.1]]) at(T(x, 2.44, 0, 0, a), () => { for (const s of [-.2, .2]) rod('fabric', V(s, 0, 0), V(s, -1.95, 0), .012, { tint: '#cdb98c' }); box('gloss', 0, -1.96, 0, .46, .035, .2, { tint: c }); }); });
     // see-saw and stepping stumps
     at(T(1.3, .05, 43.7, 1.25), () => { cyl('wood', 0, .24, 0, .13, .13, .42, { rz: 1.571, tint: '#8f6038' }); at(T(0, .42, 0, 0, .13), () => { box('wood', 0, 0, 0, .24, .06, 2.8, { grain: 'z', tint: '#c79c6c' }); for (const s of [-1, 1]) { rod('metal', V(-.16, .2, s * .95), V(.16, .2, s * .95), .015, { tint: '#d9798b' }); rod('metal', V(0, 0, s * .95), V(0, .2, s * .95), .015, { tint: '#d9798b' }); soft('gloss', 0, .06, s * 1.22, .26, .05, .26, .02, { tint: '#2f7a55', q: 2 }); } }); });
     for (const [x, z, h] of [[-3.2, 44.6, .22], [-2.7, 44, .34], [-2, 43.6, .26], [-1.3, 43.3, .4], [-.5, 43.1, .3]]) { cyl('wood', x, h / 2 + .04, z, .21, .2, h, { tint: '#a97b4a', n: 14 }); }
     for (const [x, z] of [[-3.9, 42.4], [5.8, 42.6], [6.6, 49]]) { box('paint', x, 1.35, z, .07, 2.7, .07, { tint: '#23352b' }); lantern(x, 2.62, z, { drop: .05, i: 2.6 }); } festoon(V(-3.9, 2.75, 42.4), V(5.8, 2.75, 42.6), .45, 18, { i: .5 });
-  }
+  }));
+  // green shade net round the terrace beside the house
+  for (const [x, z, w, d] of [[14.6, -1.9, 12.6, .02], [20.9, 5, .02, 13.8]]) box('fabric', x, .85, z, w, 1.6, d, { tint: '#1c5b47', seg: .7 }); for (let i = 0; i < 6; i++) rod('metal', V(8.4 + i * 2.5, 0, -1.93), V(8.4 + i * 2.5, 1.8, -1.93), .025, { tint: '#8f9894' }); for (let i = 0; i < 6; i++) rod('metal', V(20.93, 0, -1.5 + i * 2.6), V(20.93, 1.8, -1.5 + i * 2.6), .025, { tint: '#8f9894' });
 
   /* ───────── open kitchen (from the jali and chef-mural photos) ───────── */
-  {
+  at(T(0, 0, 5), () => {
     const x0 = 15, x1 = 23.2, z0 = 26.4, z1 = 36.6, fl = .16, K = '#1c1f1e'; mask(9.6, x1 + .6, z0 - 1.6, z1 + 1);
     box('gravel', 12.3, .0, 31.5, 5.6, .05, 12.4, { uv: 2.2, seg: .4, uv0: 0 }); box('plaster', 9.5, .05, 31.5, .14, .16, 12.5, { tint: '#8f8b80' }); slabs([[10.4, 31.5, .8, 1.3], [11.4, 31.7, .8, 1.3], [12.4, 31.4, .8, 1.3], [13.4, 31.6, .8, 1.3]]);
     box('plaster', (x0 + x1) / 2, .06, (z0 + z1) / 2, x1 - x0 + .3, .2, z1 - z0 + .3, { tint: '#a39c8c', seg: .4, uv: 1.4 });
     // back wall with the resort's chef mural above its patterned tiles
     wall('plaster', 'z', x1, z0, z1, fl, 4.35, .18, [], { tint: '#f0e4c8' }); const mh = 2.62, mw = mh * 1024 / 552; put('chef', new THREE.PlaneGeometry(mw, mh, 16, 10), T(x1 - .1, 2.72, 31.5, -Math.PI / 2), { keepUV: true }); for (const s of [-1, 1]) { box('wood', x1 - .12, 2.72 + s * (mh / 2 + .04), 31.5, .07, .09, mw + .17, { grain: 'z', tint: '#8f6038' }); box('wood', x1 - .12, 2.72, 31.5 + s * (mw / 2 + .04), .07, mh, .09, { grain: 'y', tint: '#8f6038' }); }
     { const g = new THREE.PlaneGeometry(z1 - z0 - .2, .5, 24, 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (z1 - z0 - .2) / 2.98); put('tiles', g, T(x1 - .1, 1.15, 31.5, -Math.PI / 2), { keepUV: true }); }
-    for (const z of [z0, z1]) { box('paint', (x0 + x1) / 2, .55, z, x1 - x0, .8, .1, { tint: K, seg: .5 }); for (let i = 0; i < 20; i++) for (let j = 0; j < 6; j++) (inst.jali ??= []).push([x0 + .2 + i * .41, 1.15 + j * .4, z, 0, 1]); box('paint', (x0 + x1) / 2, 3.35, z, x1 - x0, .08, .12, { tint: K }); }
-    box('paint', x0, .55, 27.95, .1, .8, 3.1, { tint: K }); for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) (inst.jali ??= []).push([x0, 1.15 + j * .4, 26.62 + i * .41, Math.PI / 2, 1]);
-    for (const [x, z, h] of [[x0, z0, 3.3], [x0, 29.5, 3.3], [x0, z1, 3.3], [19, z0, 3.9], [19, z1, 3.9]]) box('paint', x, h / 2 + fl, z, .11, h, .11, { tint: K, seg: .6 });
+    for (const z of [z0, z1]) { box('paint', (x0 + x1) / 2, .55, z, x1 - x0, .8, .1, { tint: K, seg: .5 }); for (let i = 0; i < 20; i++) for (let j = 0; j < 6; j++) grow('jali', [x0 + .2 + i * .41, 1.15 + j * .4, z, 0, 1]); box('paint', (x0 + x1) / 2, 3.35, z, x1 - x0, .08, .12, { tint: K }); }
+    for (const [a, n] of [[26.4, 8], [33.5, 7]]) { const w = n * .41 + .1; box('paint', x0, .55, a + w / 2, .1, .8, w, { tint: K }); for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) grow('jali', [x0, 1.15 + j * .4, a + .22 + i * .41, Math.PI / 2, 1]); }
+    for (const [x, z, h] of [[x0, z0, 3.3], [x0, 29.82, 3.3], [x0, 33.44, 3.3], [x0, z1, 3.3], [19, z0, 3.9], [19, z1, 3.9]]) box('paint', x, h / 2 + fl, z, .11, h, .11, { tint: K, seg: .6 });
     roof([V(13.6, 3.28, 25.7), V(13.6, 3.28, 37.3), V(23.9, 4.55, 37.3), V(23.9, 4.55, 25.7)], { tint: '#262b2a', under: 'paint', underTint: '#2a2d2c', trim: 1 }); for (let z = 26.4; z < 37; z += 1.7) beam('paint', V(13.75, 3.1, z), V(23.1, 4.25, z), .07, .12, { tint: K }); for (const x of [15, 18, 21]) beam('paint', V(x, 3.28 + (x - 13.6) * .1233 - .3, 25.9), V(x, 3.28 + (x - 13.6) * .1233 - .3, 37.1), .06, .1, { tint: K });
-    // bar at the open front
-    box('wood', 15.35, .62, 33.3, .08, .95, 5.0, { grain: 'y', tint: '#8f6038' }); box('wood', 15.45, 1.13, 33.3, .62, .07, 5.3, { grain: 'z', tint: '#c79c6c' });
-    for (const z of [31.4, 32.5, 33.6, 34.7]) { cyl('wood', 14.55, .84, z, .19, .19, .06, { n: 18, tint: '#a97b4a' }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; rod('metal', V(14.55 + Math.cos(a) * .2, .03, z + Math.sin(a) * .2), V(14.55 + Math.cos(a) * .11, .82, z + Math.sin(a) * .11), .012, { tint: K }); } put('metal', new THREE.TorusGeometry(.165, .01, 5, 18), T(14.55, .34, z, 0, 1.571), { tint: K }); }
     // back counter: range, pans, plates, plants
     box('paint', 22.65, .6, 31.5, .8, .86, 9.2, { tint: '#23352b', seg: .5 }); for (let z = 27.4; z < 36; z += .9) box('paint', 22.235, .62, z, .02, .72, .8, { tint: '#2d4638' }); box('gloss', 22.62, 1.05, 31.5, .88, .05, 9.3, { tint: '#2a2d2c', seg: .4 });
     box('metal', 22.6, 1.1, 32.7, .62, .06, 1.5, { tint: '#3a3d3d' }); for (const z of [32.3, 33.1]) { cyl('metal', 22.6, 1.15, z, .13, .13, .03, { tint: '#151515', n: 14 }); } lathe('metal', [[0, 0], [.2, 0], [.23, .05], [.23, .26], [.25, .27], [.21, .28], [0, .28]], 22.6, 1.17, 33.1, { tint: '#b0744a', n: 22 }); lathe('metal', [[0, 0], [.14, 0], [.24, .1], [.22, .1], [0, .03]], 22.6, 1.17, 32.3, { tint: '#2a2a2a', n: 20 }); beam('metal', V(22.4, 1.26, 32.2), V(22.05, 1.34, 31.95), .03, .03, { tint: '#2a2a2a' });
-    for (let i = 0; i < 9; i++) cyl('gloss', 22.6, 1.09 + i * .018, 30.6, .13, .13, .014, { tint: '#f4f0e6', n: 20 }); for (const [z, r] of [[27.6, .12], [28.2, .1], [28.75, .13], [35.4, .13]]) { pot(22.6, 1.08, z, r, r * 1.6, '#f3efe6'); (inst.fern ??= []).push([22.6, 1.08 + r * 1.4, z, rnd() * 6, .26]); } for (const z of [29.5, 29.75, 30]) lathe('gloss', [[0, 0], [.05, 0], [.055, .16], [.02, .22], [.02, .28], [0, .28]], 22.65, 1.08, z, { tint: ['#7a8f3a', '#b5792c', '#8c3a2a'][Math.round((z - 29.5) * 4)], n: 10 });
+    for (let i = 0; i < 9; i++) cyl('gloss', 22.6, 1.09 + i * .018, 30.6, .13, .13, .014, { tint: '#f4f0e6', n: 20 }); for (const [z, r] of [[27.6, .12], [28.2, .1], [28.75, .13], [35.4, .13]]) { pot(22.6, 1.08, z, r, r * 1.6, '#f3efe6'); grow('fern', [22.6, 1.08 + r * 1.4, z, rnd() * 6, .26]); } for (const z of [29.5, 29.75, 30]) lathe('gloss', [[0, 0], [.05, 0], [.055, .16], [.02, .22], [.02, .28], [0, .28]], 22.65, 1.08, z, { tint: ['#7a8f3a', '#b5792c', '#8c3a2a'][Math.round((z - 29.5) * 4)], n: 10 });
     // island
     box('wood', 19, .6, 31.6, 1.05, .86, 3.6, { grain: 'y', tint: '#8f6038', seg: .5 }); box('wood', 19, 1.06, 31.6, 1.3, .08, 3.9, { grain: 'z', tint: '#d8b48a', seg: .4 });
     soft('wood', 18.8, 1.125, 32.7, .42, .04, .7, .02, { tint: '#8f6038', q: 1 }); for (let i = 0; i < 9; i++) ball('gloss', 18.7 + rnd() * .26, 1.18, 32.45 + rnd() * .5, .038 + rnd() * .014, { tint: ['#c8402c', '#e2a53a', '#5c8f3a'][i % 3], n: 8 }); lathe('gloss', [[0, 0], [.09, 0], [.2, .1], [.21, .12], [.19, .12], [0, .03]], 19.1, 1.1, 31.5, { tint: '#efe9dc', n: 22 }); for (let i = 0; i < 7; i++) ball('gloss', 19.1 + (rnd() - .5) * .2, 1.22 + rnd() * .04, 31.5 + (rnd() - .5) * .2, .05, { tint: ['#e8a33a', '#d86f3a', '#a8b94a'][i % 3], n: 8 }); for (let i = 0; i < 3; i++) lathe('gloss', [[0, 0], [.12, 0], [.15, .03], [.13, .03], [0, .012]], 18.7, 1.1 + i * .02, 30.5, { tint: '#f4f0e6', n: 20 });
     // rope-and-bamboo light with six filament bulbs, straight from the photo
     at(T(19, 3.0, 31.6, Math.PI / 2), () => { cyl('wood', 0, 0, 0, .04, .04, 1.9, { rz: 1.571, tint: '#8e2f1f', n: 10 }); for (const s of [-1, 1]) { rod('fabric', V(s * .9, 0, 0), V(s * .35, .95, 0), .014, { tint: '#b89058' }); cyl('fabric', s * .9, 0, 0, .055, .055, .14, { rz: 1.571, tint: '#b89058' }); } for (let i = 0; i < 6; i++) { const x = -.75 + i * .3, l = .34 + (i % 2) * .15; cyl('fabric', x, 0, 0, .055, .055, .05, { rz: 1.571, tint: '#b89058' }); rod('fabric', V(x, 0, 0), V(x, -l, 0), .02, { tint: '#c9a064' }); cyl('fabric', x, -l - .03, 0, .06, .02, .11, { tint: '#d3a862', open: true, n: 9 }); lathe('glass', [[.02, -.07], [.05, -.14], [.052, -.19], [.03, -.235], [0, -.25]], x, -l, 0, { n: 10 }); cyl('glow', x, -l - .15, 0, .014, .014, .1, { tint: '#ffb04a', n: 6 }); lamp(x, -l - .18, 0, 2.6, '#ffa94f', { r: .06, halo: .6, day: 1 }); } });
     for (const z of [28.2, 34.6]) { lamp(20.4, 3.45, z, 7.5, '#ffbf80', { halo: 0, day: 1, r: .3 }); cyl('glow', 20.4, 3.72, z, .1, .1, .03, { tint: '#ffe0b0' }); }
-    for (const z of [26.6, 29.4, 33, 36.4]) lantern(13.95, 2.78, z, { drop: .4, i: 3.6 }); for (const z of [30.4, 32.4, 34.4]) { lathe('fabric', [[.03, .26], [.12, .22], [.2, .08], [.21, 0]], 15.5, 2.3, z, { tint: '#d2ab6c', n: 18 }); ball('glow', 15.5, 2.36, z, .045, { tint: '#ffe0b0' }); rod('paint', V(15.5, 2.5, z), V(15.5, 3.4, z), .007, { tint: '#222222' }); lamp(15.5, 2.26, z, 2.8, '#ffbd78', { r: .12, halo: .35 }); }
+    for (const z of [26.6, 29.4, 33, 36.4]) lantern(13.95, 2.78, z, { drop: .4, i: 3.6 });
     // heliconia bed with red laterite
-    for (const [a, b] of [[25.6, 29.6]]) { box('terra', 14.35, .12, (a + b) / 2, .95, .14, b - a, { tint: '#8c3a2c', seg: .3 }); for (const [x, w, z, d] of [[13.8, .14, (a + b) / 2, b - a + .2], [14.35, 1.1, a - .05, .14], [14.35, 1.1, b + .05, .14]]) box('plaster', x, .13, z, w, .28, d, { tint: '#9b968a', seg: .5 }); for (let i = 0; i < 90; i++) { const s = .03 + rnd() * .04; box('terra', 14.35 + (rnd() - .5) * .8, .2, a + rnd() * (b - a), s * 1.4, s, s * 1.2, { tint: ['#9c4232', '#7f3226', '#b05541'][i % 3], ry: rnd() * 3, rx: rnd() }); } for (let z = a + .3; z < b; z += .5) (inst.heliconia ??= []).push([14.35 + (rnd() - .5) * .3, .16, z, rnd() * 6, .8 + rnd() * .3]); }
-    for (let z = 37.3; z < 40; z += .8) (inst.heliconia ??= []).push([14 + rnd(), 0, z, rnd() * 6, 1 + rnd() * .3]);
-  }
+    for (const [a, b] of [[25.6, 29.7], [33.6, 37.3]]) { box('terra', 14.35, .12, (a + b) / 2, .95, .14, b - a, { tint: '#8c3a2c', seg: .3 }); for (const [x, w, z, d] of [[13.8, .14, (a + b) / 2, b - a + .2], [14.35, 1.1, a - .05, .14], [14.35, 1.1, b + .05, .14]]) box('plaster', x, .13, z, w, .28, d, { tint: '#9b968a', seg: .5 }); for (let i = 0; i < 80; i++) { const s = .03 + rnd() * .04; box('terra', 14.35 + (rnd() - .5) * .8, .2, a + rnd() * (b - a), s * 1.4, s, s * 1.2, { tint: ['#9c4232', '#7f3226', '#b05541'][i % 3], ry: rnd() * 3, rx: rnd() }); } for (let z = a + .3; z < b; z += .5) grow('heliconia', [14.35 + (rnd() - .5) * .3, .16, z, rnd() * 6, .8 + rnd() * .3]); }
+    for (let z = 37.3; z < 40; z += .8) grow('heliconia', [14 + rnd(), 0, z, rnd() * 6, 1 + rnd() * .3]);
+  });
 
   /* ───────── party hall ───────── */
-  {
+  at(T(-20, 0, 14.2, Math.PI), () => at(T(-20.2, 0, -12), () => {
     const x0 = 14, x1 = 26.4, z0 = 3.8, z1 = 20.2, zc = 12, fl = .36, ey = 3.7, ry = 7.3, WD = '#9a6a3e'; mask(12.4, x1 + 1, z0 - .8, z1 + .8);
     box('plaster', (x0 + x1) / 2, .15, zc, x1 - x0 + .8, .34, z1 - z0 + .8, { tint: '#cbc2ae', seg: .7 }); for (let i = 0; i < 2; i++) box('plaster', x0 - .55 - i * .36, .13 - i * .1, zc, .5, .2, 6.6, { tint: '#d9d0bd', seg: .5 }); box('floor', (x0 + x1) / 2, fl, zc, x1 - x0 + .5, .05, z1 - z0 + .5, { seg: .4, uv: 1.8, tint: '#ffffff', grain: 'x' });
     const trussZ = (x, big) => { for (const z of [z0, z1]) { box('wood', x, (ey + fl) / 2, z, .24, ey - fl, .24, { grain: 'y', tint: WD, seg: .6 }); box('plaster', x, fl + .25, z, .4, .5, .4, { tint: '#e7dfcd' }); } const P = V(x, ry - .12, zc), a = V(x, ey, z0 - .1), b = V(x, ey, z1 + .1); beam('wood', a, P, .16, .24, { tint: WD }); beam('wood', b, P, .16, .24, { tint: WD }); beam('wood', V(x, ey + .1, z0), V(x, ey + .1, z1), .16, .24, { tint: WD }); beam('wood', V(x, ey + .15, zc - .001), P, .14, .14, { tint: WD }); for (const s of [-1, 1]) { beam('wood', V(x, ey + .15, zc), V(x, (ey + ry) / 2 + .05, zc + s * 4.1), .1, .12, { tint: WD }); beam('wood', V(x, ey + .15, zc + s * 4.1), V(x, (ey + ry) / 2 + .02, zc + s * 4.1), .1, .1, { tint: WD }); } };
@@ -301,8 +316,8 @@ export function buildScene() {
     for (const s of [[z0 - 1, zc], [z1 + 1, zc]]) beam('paint', V(x0 - ex, ey - .3, s[0]), V(x0 - ex, ry + .02, s[1]), .05, .26, { tint: '#fbf9f3' }); for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { const t = i / 6, z = zc + s * (z1 - zc) * (1 - t), y = ey + (ry - ey) * t - .16; beam('wood', V(x0 - .7, y, z), V(x1 + .7, y, z), .08, .1, { tint: '#b98a5a' }); }
     // green wall + round flower arch on the stage
     box('wood', 24.9, fl + .15, zc, 2.8, .3, 7.6, { tint: '#d8b48a', seg: .4 }); wall('plaster', 'z', x1 - .1, z0 + .1, z1 - .1, fl, ey + .05, .16, [], { tint: '#28483a' }); put('metal', new THREE.TorusGeometry(1.55, .045, 8, 56), T(25.1, fl + 1.85, zc, Math.PI / 2), { tint: '#d9b566' });
-    for (let i = 0; i < 95; i++) { const a = rr(-.6, 2.5) + (rnd() < .3 ? 2.9 : 0), r = 1.55 + rr(-.16, .16), c = ['#f3a9b6', '#e58393', '#fff4ec', '#f7cfd4', '#ffffff'][i % 5]; const s = rr(.06, .13); ball('fabric', 25.05 + rr(-.13, .13), fl + 1.85 + Math.sin(a) * r, zc + Math.cos(a) * r, s, { tint: c, n: 7, m: 5, sy: .8 }); } for (let i = 0; i < 26; i++) { const a = rr(-.7, 2.6) + (rnd() < .3 ? 2.9 : 0); (inst.sprig ??= []).push([25.2, fl + 1.85 + Math.sin(a) * 1.55, zc + Math.cos(a) * 1.55, rnd() * 6, rr(.2, .34)]); }
-    for (let i = 0; i < 150; i++) (inst.sprig ??= []).push([x1 - .3, rr(fl + .2, ey), rr(z0 + .3, z1 - .3), rnd() * 6, rr(.45, .75)]); for (const z of [9.2, 14.8]) lamp(25.2, fl + .5, z, 4.2, '#ffc58a', { r: .2, halo: 0 }); lamp(24.6, 3.3, zc, 4.5, '#ffd2a0', { halo: 0, r: .3 });
+    for (let i = 0; i < 95; i++) { const a = rr(-.6, 2.5) + (rnd() < .3 ? 2.9 : 0), r = 1.55 + rr(-.16, .16), c = ['#f3a9b6', '#e58393', '#fff4ec', '#f7cfd4', '#ffffff'][i % 5]; const s = rr(.06, .13); ball('fabric', 25.05 + rr(-.13, .13), fl + 1.85 + Math.sin(a) * r, zc + Math.cos(a) * r, s, { tint: c, n: 7, m: 5, sy: .8 }); } for (let i = 0; i < 26; i++) { const a = rr(-.7, 2.6) + (rnd() < .3 ? 2.9 : 0); grow('sprig', [25.2, fl + 1.85 + Math.sin(a) * 1.55, zc + Math.cos(a) * 1.55, 0, rr(.2, .34)]); }
+    for (let i = 0; i < 150; i++) grow('sprig', [x1 - .3, rr(fl + .2, ey), rr(z0 + .3, z1 - .3), 0, rr(.45, .75)]); for (const z of [9.2, 14.8]) lamp(25.2, fl + .5, z, 4.2, '#ffc58a', { r: .2, halo: 0 }); lamp(24.6, 3.3, zc, 4.5, '#ffd2a0', { halo: 0, r: .3 });
     for (const s of [-1, 1]) { pot(24, fl + .3, zc + s * 2.4, .22, .7, '#f3efe6'); for (let i = 0; i < 16; i++) ball('fabric', 24 + rr(-.2, .2), fl + 1.12 + rr(0, .3), zc + s * 2.4 + rr(-.2, .2), rr(.06, .1), { tint: ['#f3a9b6', '#fff4ec', '#e58393'][i % 3], n: 7, m: 5 }); }
     soft('fabric', 25, fl + .75, zc, .8, .4, 1.7, .12, { tint: '#f3ead6' }); soft('fabric', 25.35, fl + 1.1, zc, .16, .75, 1.7, .08, { tint: '#f3ead6' }); box('fabric', 19, fl + .03, zc, 9.4, .012, 1.5, { tint: '#2f5b45', seg: .4 });
     // tables
@@ -317,32 +332,35 @@ export function buildScene() {
     for (const [z, s] of [[z0 + .15, 1], [8.0, -1], [8.2, 1], [15.8, -1], [16, 1], [z1 - .15, -1]]) at(T(14.1, 0, z, -Math.PI / 2), () => curtain('fabric', s > 0 ? 0 : -1.05, s > 0 ? 1.05 : 0, fl + .05, ey - .05, 0, { tint: '#fffaf0', amp: .05, folds: 7, ny: 12, tie: -s }));
     for (let i = 0; i < 4; i++) { const x = 15.6 + i * 2.7; festoon(V(x, ey + .35, z0 + .3), V(x, ry - .55, zc), .5, 13, { odd: i % 2, i: .95 }); festoon(V(x, ey + .35, z1 - .3), V(x, ry - .55, zc), .5, 13, { odd: i % 2, i: .95 }); }
     for (const [x, z] of [[16.6, 9.2], [16.6, 14.8], [20.4, 9.2], [20.4, 14.8], [18.5, 12]]) { const y = z === 12 ? 4.6 : 3.75, s = z === 12 ? 1.5 : 1; lathe('fabric', [[.05, .34], [.2, .3], [.36, .16], [.4, 0]].map((p) => [p[0] * s, p[1] * s]), x, y, z, { tint: '#d2ab6c', n: 22 }); ball('glow', x, y + .1, z, .08 * s, { tint: '#ffe0b0' }); rod('paint', V(x, y + .34 * s, z), V(x, 5.6, z), .008, { tint: '#222222' }); lamp(x, y - .05, z, 5.5 * s, '#ffbd78', { r: .2, halo: .6 }); }
-    for (const z of [7.4, 16.6]) { pot(12.9, 0, z, .34, .62, '#e7dfcd'); (inst.areca ??= []).push([12.9, .5, z, rnd() * 6, .8]); lantern(13.4, 3.1, z + (z < 12 ? -1.6 : 1.6), { drop: .3, i: 2 }); }
-  }
+    for (const z of [7.4, 16.6]) { pot(12.9, 0, z, .34, .62, '#e7dfcd'); grow('areca', [12.9, .5, z, rnd() * 6, .8]); lantern(13.4, 3.1, z + (z < 12 ? -1.6 : 1.6), { drop: .3, i: 2 }); }
+  }));
 
   /* lawn tables from the front photo */
-  for (const [x, z] of [[-5.6, 8.6], [5.6, 8.6], [-6.4, 16.4], [6.4, 16.2]]) { clothTable(x, z, .85, '#ecc75f'); mask(x - .9, x + .9, z - .9, z + .9); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .4 + x; chair(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, -a - Math.PI / 2 + (rnd() - .5) * .25, { tint: '#fbfaf5', cushion: '#f3ead3' }); } at(T(x, .755, z), () => { pot(0, 0, 0, .07, .14, '#f3efe6'); lamp(0, .3, 0, .8, '#ffb161', { r: .12, halo: .3 }); cyl('glow', .18, .05, .1, .02, .012, .06, { tint: '#ffc36e', n: 6 }); }); (inst.fern ??= []).push([x, .86, z, rnd() * 6, .24]); }
-  // garden bollards along the red path
-  for (const z of [6, 11, 16, 21, 26, 31, 36]) for (const s of [-1, 1]) { const x = s * 1.75; cyl('metal', x, .22, z, .04, .04, .44, { tint: '#23352b', n: 8 }); cyl('glow', x, .4, z, .043, .043, .06, { tint: '#ffd49a', n: 8 }); lamp(x, .46, z, .95, '#ffb870', { r: .08, halo: .22 }); }
-  // festoon canopy over the front lawn, hung between palms
-  festoon(V(-4.4, 4.5, 5.6), V(-9.8, 4.6, 21.8), .9, 24, { i: .7 }); festoon(V(4.6, 4.5, 6.4), V(7.9, 4.6, 22.8), .9, 24, { i: .7 });
+  for (const [x, z] of [[-4, 8.4], [-6.9, 10.6], [-7.2, 6.4], [4.1, 8.6], [6.6, 10.4]]) { clothTable(x, z, .85, '#ecc75f'); mask(x - .9, x + .9, z - .9, z + .9); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .4 + x; chair(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, -a - Math.PI / 2 + (rnd() - .5) * .25, { tint: '#fbfaf5', cushion: '#f3ead3' }); } at(T(x, .755, z), () => { pot(0, 0, 0, .07, .14, '#f3efe6'); lamp(0, .3, 0, .8, '#ffb161', { r: .12, halo: .3 }); cyl('glow', .18, .05, .1, .02, .012, .06, { tint: '#ffc36e', n: 6 }); }); grow('fern', [x, .86, z, rnd() * 6, .24]); }
+  // path lights
+  const post = (x, z) => { cyl('metal', x, .22, z, .04, .04, .44, { tint: '#23352b', n: 8 }); cyl('glow', x, .4, z, .043, .043, .06, { tint: '#ffd49a', n: 8 }); lamp(x, .46, z, .95, '#ffb870', { r: .08, halo: .22 }); };
+  for (const z of [5, 8.6, 12.2]) for (const s of [-1, 1]) post(s * 1.5, z); for (const x of [-11, -8, -5, -2, 5.4, 8.4]) post(x, x % 2 ? 12.8 : 15.5); for (const x of [-9.5, -6.5, -3.5, 6.9]) post(x, 15.5);
+  // strings of bulbs between the palms
+  festoon(V(-4.5, 4.4, 5.6), V(-3.5, 4.6, 15.7), .8, 20, { i: .7 }); festoon(V(4.4, 4.4, 6.2), V(8.9, 4.6, 19.5), .9, 24, { i: .7 }); festoon(V(-3.3, 4.6, 16), V(8.6, 4.7, 21.8), .75, 24, { i: .7 }); festoon(V(-7.4, 4.5, 26.6), V(-3.5, 4.6, 16.1), .8, 22, { i: .6 });
 
   /* ───────── planting ───────── */
-  const palms = [[-4.6, 5.4, 8.6], [4.5, 6.2, 9], [10.2, 21.9, 9.4], [-9.8, 3.6, 9.4], [-9.9, 22.2, 8.4], [8, 23.2, 9.2], [-24.8, 22.6, 10.4], [-8, 37.2, 8.8], [9.6, 40.2, 9.4], [-25, 38, 10.6], [28.6, 23.6, 10.6], [-12.9, 3.2, 10], [10.8, 2.2, 9.8], [-7.6, 48.6, 9.6]];
+  const palms = [[-4.6, 5.4, 8.6], [4.5, 6, 9], [3.6, 10.8, 9.3], [-3.5, 15.9, 9.2], [9, 19.7, 10.4], [8.6, 21.9, 10], [8.9, 26.9, 10.6], [-9.8, 3.2, 9.4], [8.4, .4, 9.8], [22.3, 11.6, 10.4], [-7.5, 26.7, 8.8], [3.4, 31.4, 9.4], [-13.5, 28, 10], [5.4, 34.6, 10], [26.4, 17.4, 10.8], [26.2, 27.6, 10.2], [-11.8, 5.2, 9.6]];
   inst.palm = palms.map(([x, z, h], i) => { mask(x - .3, x + .3, z - .3, z + .3); lamp(x + .6, .15, z + .6, 1.5, '#ffd09a', { halo: 0, r: .1 }); return [x, 0, z, rnd() * 6.28, h, rr(-.06, .06), rr(-.06, .06), i % 2]; });
   const free = (x, z, p = 0) => !masks.some((m) => x > m[0] - p && x < m[1] + p && z > m[2] - p && z < m[3] + p);
-  inst.tree = []; for (let i = 0; i < 1400 && inst.tree.length < 150; i++) { const x = rr(-62, 66), z = rr(-48, 92); if (x > -28.5 && x < 31 && z > -13 && z < 55.5) continue; const d = Math.max(-28 - x, x - 31, -13 - z, z - 55, 0); if (rnd() < d / 42) continue; if (inst.tree.some((t) => Math.hypot(t[0] - x, t[2] - z) < 3.4)) continue; inst.tree.push([x, 0, z, rnd() * 6.28, rr(.8, 1.35)]); }
-  inst.thicket = []; for (let i = 0; i < 6000 && inst.thicket.length < 330; i++) { const x = rr(-48, 52), z = rr(-33, 76), d = Math.max(-28 - x, x - 31, -12.5 - z, z - 55.5); if (d < 0 || d > 19) continue; if (inst.thicket.some((t) => Math.hypot(t[0] - x, t[2] - z) < 1.9)) continue; inst.thicket.push([x, 0, z, rnd() * 6.28, rr(2.2, 3.5) + d * .16]); }
-  const bush = (x, z, s) => (inst.bush ??= []).push([x, 0, z, rnd() * 6.28, s]), areca = (x, z, s) => (inst.areca ??= []).push([x, 0, z, rnd() * 6.28, s]), heli = (x, z, s) => (inst.heliconia ??= []).push([x, 0, z, rnd() * 6.28, s]), fern = (x, z, s) => (inst.fern ??= []).push([x, 0, z, rnd() * 6.28, s]);
-  for (let x = -27.5; x < 31; x += 1.5) { bush(x + rr(-.5, .5), rr(-11.8, -10), rr(1.1, 1.9)); bush(x + rr(-.5, .5), rr(53.4, 55), rr(1, 1.7)); } for (let z = -10; z < 54; z += 1.5) { bush(rr(-27.6, -26), z, rr(1.1, 1.8)); bush(rr(29, 30.4), z, rr(1.1, 1.8)); }
+  inst.tree = []; for (let i = 0; i < 1400 && inst.tree.length < 150; i++) { const x = rr(-62, 66), z = rr(-48, 84); if (x > -28.5 && x < 31 && z > -13 && z < 47.5) continue; const d = Math.max(-28 - x, x - 31, -13 - z, z - 47, 0); if (rnd() < d / 42) continue; if (inst.tree.some((t) => Math.hypot(t[0] - x, t[2] - z) < 3.4)) continue; inst.tree.push([x, 0, z, rnd() * 6.28, rr(.8, 1.35)]); }
+  inst.thicket = []; for (let i = 0; i < 6000 && inst.thicket.length < 330; i++) { const x = rr(-48, 52), z = rr(-33, 68), d = Math.max(-28 - x, x - 31, -12.5 - z, z - 47.5); if (d < 0 || d > 19) continue; if (inst.thicket.some((t) => Math.hypot(t[0] - x, t[2] - z) < 1.9)) continue; inst.thicket.push([x, 0, z, rnd() * 6.28, rr(2.2, 3.5) + d * .16]); }
+  const bush = (x, z, s) => grow('bush', [x, 0, z, rnd() * 6.28, s]), areca = (x, z, s) => (inst.areca ??= []).push([x, 0, z, rnd() * 6.28, s]), heli = (x, z, s) => (inst.heliconia ??= []).push([x, 0, z, rnd() * 6.28, s]), fern = (x, z, s) => (inst.fern ??= []).push([x, 0, z, rnd() * 6.28, s]);
+  for (let x = -27.5; x < 31; x += 1.5) { bush(x + rr(-.5, .5), rr(-11.8, -10), rr(1.1, 1.9)); bush(x + rr(-.5, .5), rr(45.4, 47), rr(1, 1.7)); } for (let z = -10; z < 46; z += 1.5) { bush(rr(-27.6, -26), z, rr(1.1, 1.8)); bush(rr(29, 30.4), z, rr(1.1, 1.8)); }
   for (const s of [-1, 1]) { areca(s * 4.0, 1.1, 1.05); areca(s * 5.2, .9, 1.2); fern(s * 3.4, 1.9, .55); fern(s * 4.6, 1.9, .6); heli(s * 6.6, 1, 1); bush(s * 7.7, -.6, 1.1); bush(s * 8.6, -2.5, 1.5); areca(s * 7.6, 1.2, 1.1); }
-  for (const [x, z] of [[-8.2, 25.4], [-8.4, 27], [-8.3, 32.6], [-8.6, 34], [-24.6, 25], [-24.8, 28], [-24.6, 31], [-24.7, 34]]) { heli(x, z, rr(.9, 1.2)); fern(x + rr(.4, .8), z + rr(.3, .8), rr(.5, .7)); }
-  for (const [x, z] of [[-13.2, 20.2], [-15, 20.8], [-17, 20.4], [-19.2, 20.9], [-21.4, 20.3], [-11.8, 5.2], [-15, 4.8], [-18, 5]]) { areca(x, z, rr(.9, 1.3)); fern(x + .9, z + .5, rr(.5, .7)); bush(x + rr(-.8, .8), z - .8, rr(.6, .9)); }
-  for (const [x, z] of [[11.6, 3.4], [12, 21.2], [14.5, 22.4], [17, 23], [20, 22.8], [23, 23.2], [16, 39], [19, 39.4], [22, 39], [13, 41], [10.8, 24.2]]) { areca(x, z, rr(.9, 1.3)); heli(x + .9, z + .4, rr(.8, 1.1)); fern(x - .7, z + .6, rr(.5, .7)); }
-  for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, x = 1.2 + Math.cos(a) * 7.4, z = 47 + Math.sin(a) * 6.8; if (z < 43.5 && Math.abs(x) < 6) continue; rnd() < .5 ? fern(x, z, rr(.5, .8)) : areca(x, z, rr(.7, 1.1)); if (rnd() < .5) bush(x * 1.25, z + 1.2, rr(.7, 1.1)); }
+  for (const [x, z, s] of [[-9.6, 2, 2.1], [-10.6, 4.4, 2.4], [-9.4, .2, 1.8], [-12.2, 3, 2]]) bush(x, z, s); // the big clump beside the house
+  for (const [x, z] of [[-13.1, 24.4], [-15, 25], [-17.4, 24.6], [-20, 25.2], [-23, 24.6], [-14.6, 3.6], [-18, 3.4], [-21.6, 3.8]]) { areca(x, z, rr(.9, 1.3)); fern(x + .9, z + .5, rr(.5, .7)); bush(x + rr(-.8, .8), z - .8, rr(.6, .9)); }
+  for (const [x, z] of [[8.6, -1], [11.2, -1.2], [14, -1.1], [17, -1.2], [20, -.6], [20.2, 3], [20.1, 7], [20.3, 10.4], [18, 12.2], [15.4, 12.3]]) { areca(x, z, rr(.8, 1.15)); fern(x + .6, z + .5, rr(.5, .7)); }
+  for (const [x, z] of [[16, 44], [19, 44.4], [22, 44], [13, 45.6], [10.8, 29.6], [8.6, 41.5], [8, 44]]) { areca(x, z, rr(.9, 1.3)); heli(x + .9, z + .4, rr(.8, 1.1)); fern(x - .7, z + .6, rr(.5, .7)); }
+  for (const [x, z] of [[-10, 34], [-6, 37], [-2, 39], [2, 40], [-14, 32], [-18, 30], [5, 38]]) { areca(x, z, rr(1, 1.4)); bush(x + 1.2, z + .8, rr(1.1, 1.8)); bush(x - 1.1, z + 1.4, rr(1, 1.6)); fern(x + .3, z - .9, rr(.6, .8)); }
+  heli(-4.4, 24.2, 1.25); heli(-4.9, 23.2, 1.05); fern(-4.2, 25, .6);
 
   veg.jali = jaliGeo(); veg.palm0 = crown(24, 58, 11); veg.palm1 = crown(20, 58, 23); veg.trunk = trunk(); veg.areca = areca_(); veg.fern = fernGeo(); veg.heliconia = heliconia(); veg.tree0 = tree(31); veg.tree1 = tree(57); veg.bush = bushGeo(); veg.sprig = sprig(); veg.tuft = tuft();
-  const tufts = [], spots = [[0, 19.5, 6.5, 5200], [-10, 12.5, 5, 1500], [-7, 24, 5.5, 3600], [-3, 39, 5, 3000], [7.5, 29.5, 4, 1200], [9.5, 13.5, 4.5, 1700], [0, 9, 9, 3600]], groups = [];
+  const tufts = [], spots = [[0, 10, 8, 4300], [-2.2, 21.5, 6.2, 5600], [6, 19.4, 4.4, 2500], [-6.5, 8.5, 5, 1700], [6, 27, 4.6, 2000], [-9, 18.5, 4.5, 1500], [7.6, 10.4, 3, 900], [3.6, 25.4, 3.6, 1700]], groups = [];
   for (const [cx, cz, R, n] of spots) { const from = tufts.length; for (let i = 0; i < n * 3 && tufts.length < from + n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * R, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (free(x, z, .02)) tufts.push([x, 0, z, rnd() * 6.283, rr(.7, 1.3) * (r > R * .7 ? 1 - (r / R - .7) * 2 : 1)]); } groups.push([cx, cz, R, from, tufts.length - from]); }
   inst.tuft = tufts;
   for (const k in inst) if (!['palm', 'tree', 'jali', 'tuft', 'sprig', 'thicket'].includes(k)) inst[k] = inst[k].filter((p) => p[1] > .01 || free(p[0], p[2], -.2));

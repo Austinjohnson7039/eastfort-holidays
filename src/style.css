@@ -55,6 +55,8 @@ header .btn{min-height:44px;padding:.55em 1.4em}
 .text{position:sticky;top:0;height:100svh;width:min(37rem,100%);padding:110px var(--gut) clamp(64px,11vh,120px);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:20px;text-shadow:0 1px 18px rgba(4,14,9,.5)}
 .text p{font-size:1.1875rem;max-width:30rem}
 .text .btn{text-shadow:none;margin-top:6px}
+.pair{display:flex;flex-wrap:wrap;gap:12px}
+.pair .btn.dark{box-shadow:inset 0 0 0 1.5px rgba(246,242,224,.55)}
 .text.hero{width:min(48rem,100%)}
 .text.hero h1{max-width:9em}
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
@@ -105,8 +107,10 @@ header .btn{min-height:44px;padding:.55em 1.4em}
 .photos .a{grid-column:span 6;grid-row:span 2}
 .photos .a img{position:absolute;inset:0;object-position:50% 40%}
 .photos .b,.photos .c{grid-column:span 6;aspect-ratio:16/9.6}
+.photos .d,.photos .f{grid-column:span 7;aspect-ratio:16/9.6}
+.photos .e{grid-column:span 5;grid-row:span 2}
+.photos .e img{position:absolute;inset:0;object-position:50% 30%}
 .photos .b img{object-position:50% 72%}
-.photos .d{grid-column:1/-1;aspect-ratio:16/8.4}
 .photos .d img{object-position:50% 34%}
 #book{display:flex;flex-wrap:wrap;gap:28px 60px;align-items:center;justify-content:space-between;padding-block:clamp(52px,6vw,92px)}
 #book div:last-child{display:flex;flex-wrap:wrap;gap:12px}
@@ -193,8 +197,9 @@ address a{color:var(--cream)}
   header nav{display:none}
   .card,.card.wide{grid-column:span 3}
   .card.wide img{aspect-ratio:4/3}
-  .photos .a,.photos .b,.photos .c,.photos .d{grid-column:1/-1;aspect-ratio:4/3}
+  .photos .a,.photos .b,.photos .c,.photos .d,.photos .e,.photos .f{grid-column:1/-1;grid-row:auto;aspect-ratio:4/3}
   .photos .a{aspect-ratio:1}
+  .photos .e{aspect-ratio:4/5}
   address{text-align:left}
   #booking{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}
   #booking[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}

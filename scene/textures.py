@@ -1,7 +1,7 @@
 """Generates every tileable material used in the 3D scene, plus the murals rectified from the resort's own photos."""
 import numpy as np, math, os, sys
 from multiprocessing import Pool
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 OUT='public/tex'; os.makedirs(OUT,exist_ok=True)
 
 def fft_noise(n,beta,seed,lo=1,hi=1e9,aniso=(1,1)):
@@ -141,15 +141,56 @@ def persp(src,quad,size):
 def murals():
     persp('refs/1.jpg',[(388,432),(1452,366),(1486,962),(354,946)],(1024,552)).save(f'{OUT}/chef.webp',quality=84,method=5)
     t=persp('refs/1.jpg',[(487,960),(1437,972),(1445,1132),(480,1113)],(1024,172)); t.save(f'{OUT}/tiles.webp',quality=82,method=5)
-    im=Image.open('refs/3.jpg').convert('RGB').crop((130,546,1600,1062)); im.resize((1280,449),Image.LANCZOS).save(f'{OUT}/flamingo.webp',quality=82,method=5)
+def wall_mural():
+    # the long painted wall beside the lawn: lettering at the house end, flamingos and leaves towards the swings
+    H=384; W=round(H*12.8/1.55); src=Image.open('refs/3.jpg').convert('RGB').crop((40,560,1600,1062)); F=src.resize((round(src.width*H/src.height),H),Image.LANCZOS); M=F.transpose(Image.FLIP_LEFT_RIGHT); w=F.width
+    L=F.crop((0,0,int(w*.33),H)); R=F.crop((int(w*.66),0,w,H)); out=Image.new('RGB',(W,H),(22,58,34)); fe=46
+    def lay(im,x):
+        m=Image.new('L',im.size,255); g=np.asarray(m).astype(float).copy(); r=np.clip(np.arange(im.width)/fe,0,1); g*=np.minimum(r,r[::-1])[None,:]; out.paste(im,(int(x),0),Image.fromarray(g.astype(np.uint8)))
+    x=-30; parts=[M.crop((0,0,int(w*.34),H)),L,M.crop((int(w*.67),0,w,H)),R,F,M.crop((int(w*.67),0,w,H)),M.crop((0,0,int(w*.34),H)),F.crop((int(w*.3),0,w,H)),L,R,L]
+    for q in parts:
+        if x>=W: break
+        lay(q,x); x+=q.width-fe
+    a=np.asarray(out).astype(float)/255; X=np.arange(W)[None,:]/W; Y=np.arange(H)[:,None]/H
+    d=np.exp(-(((X-.135)/.085)**4+((Y-.44)/.42)**4))[...,None]; a=a*(1-.78*d)+d*.78*np.array([.05,.13,.08]); a=a*(1+.12*np.clip(1-Y*9,0,1))[...,None]
+    im=Image.fromarray((np.clip(a*1.06,0,1)*255).astype(np.uint8)); dr=ImageDraw.Draw(im); cx=int(W*.135)
+    for t,y,sz,c in(('EASTFORT',.10,118,(250,250,244)),('HOLIDAYS',.38,108,(250,250,244)),('POOMALA',.67,82,(250,196,58))):
+        f=ImageFont.truetype('segoeprb.ttf',sz); b=dr.textbbox((0,0),t,font=f); dr.text((cx-(b[2]-b[0])/2-b[0],H*y-b[1]),t,font=f,fill=c)
+    im.save(f'{OUT}/mural.webp',quality=80,method=6)
+def dash():
+    # tiled stone of the waterfall wall: dark strips with short pale dashes, 1.6 m square
+    n=1024; r=np.random.default_rng(131); R=26; h=n/R; col=np.zeros((n,n,3)); f=fft_noise(n,.8,132,6,420); g=fft_noise(n,1.4,133,2,40)
+    for i in range(R):
+        y0,y1=int(i*h),int((i+1)*h); x=int(r.integers(n))
+        e=x+n
+        while x<e:
+            w=int(r.integers(110,330)); v=.115+.075*r.random(); t=np.array([1.04,1.,.93])*v
+            for k in range(x,min(x+w,e)): col[y0:y1,k%n]=t
+            for k in range(x,x+2): col[y0:y1,k%n]=.05
+            x+=w
+        col[y0:y0+2]=.055; x=int(r.integers(n)); e=x+n-120
+        while x<e:
+            w=int(r.integers(60,250)); t=np.array([.80,.82,.78])*(.8+.25*r.random())
+            if r.random()<.62:
+                ys=y0+int(h*.36); col[ys:ys+int(h*.24)][:,np.arange(x,min(x+w,e))%n]=t
+            x+=w+int(r.integers(30,190))
+    col*=(1+.13*f+.10*g)[...,None]; save(np.clip(col,0,1)**.92,'dash',80)
+def neon():
+    # the glowing sign, lifted off its dark background so it can be added as light
+    im=Image.open('refs/7.jpg').convert('RGB').crop((440,70,1112,335)); im=im.resize((1344,530),Image.LANCZOS); a=np.asarray(im).astype(float)/255
+    m=a.max(-1); k=np.clip((m-.74)/.18,0,1); k=k*k*(3-2*k); Y,X=np.mgrid[0:530,0:1344]
+    green=(X<276)|(X>1068)|((Y>430)&(np.abs(X-672)>-1)); green=np.where((Y>420)&(Y<452)&(np.abs(X-672)<250)&(a[...,0]>a[...,1]*1.12),False,green); g=blur(green.astype(float),4)[...,None]
+    hue=(1-g)*np.array([1.,.47,.07])+g*np.array([.16,1.,.12]); core=(1-g)*np.array([1.,.80,.42])+g*np.array([.66,1.,.52]); K=k[...,None]; B=lambda s:np.clip(blur(k,s),0,1)[...,None]
+    e=np.clip((np.minimum(np.minimum(X,1343-X),np.minimum(Y,529-Y)+14))/26,0,1)[...,None]
+    save(np.clip(K*core+(1-K)*hue*(B(3)*.95+B(11)*.75+B(26)*.35),0,1)*e,'neon',88)
 def photos():
-    P='public/photos'; J={'kitchen':('1.jpg',None),'jali':('2.jpg',(58,42,1022,758)),'mural':('3.jpg',None),'house':('4.jpg',(196,0,836,560))}
+    P='public/photos'; J={'kitchen':('1.jpg',None),'jali':('2.jpg',(58,42,1022,758)),'mural':('3.jpg',None),'house':('4.jpg',(196,0,836,560)),'pool':('6.jpg',(0,150,899,1330)),'garden':('9.jpg',None)}
     for k,(f,c) in J.items():
         im=Image.open('refs/'+f).convert('RGB'); im=im.crop(c) if c else im
         for w in(640,1280):
             W=min(w,im.width); o=im.resize((W,round(im.height*W/im.width)),Image.LANCZOS); o.save(f'{P}/{k}-{w}.webp',quality=80,method=5)
 def run(n): globals()[n](); return n
 if __name__=='__main__':
-    jobs=sys.argv[1:] or ['grass','gravel','leaves','foliage','wood','pavers','plaster','bark','pool','water','broadleaf','murals','photos']
+    jobs=sys.argv[1:] or ['grass','gravel','leaves','foliage','wood','pavers','plaster','bark','pool','water','broadleaf','murals','wall_mural','dash','neon','photos']
     with Pool(6) as p:
         for n in p.imap_unordered(run,jobs): print('ok',n,flush=True)

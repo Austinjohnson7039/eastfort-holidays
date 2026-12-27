@@ -1,0 +1,9 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createTuner } from '../src/tuner.js';
+// a pretend device: cost(dpr, second) in ms, shown on a 60 Hz screen, so a late frame waits for the next refresh
+const run = (cost, seconds, opt = {}) => { let d = opt.start ?? 1; const T = createTuner({ max: 1, min: .6, ...opt, set: (v) => { d = v; } }), late = []; let t = 0, n = 0; while (t < seconds) { const ms = Math.ceil(cost(d, t) / 16.7 - 1e-6) * 16.7; T.tune(ms, (t % 3) < 1.5); t += ms / 1000; n++; if (ms > 17) late.push(t); } return { d, late, n }; };
+test('a quick device keeps the full picture', () => { const r = run(() => 6, 30); assert.equal(r.d, 1); assert.equal(r.late.length, 0); });
+test('a device that is slightly too slow settles at a smooth size', () => { const r = run((d) => 4 + 16 * d * d, 60); assert.ok(r.d < .92 && r.d >= .6, `${r.d}`); assert.ok(r.late.filter((t) => t > 30).length < 150, `${r.late.filter((t) => t > 30).length} late`); });
+test('one needing two steps down is not left half way', () => { const r = run((d) => 4 + 28 * d * d, 60); assert.ok(r.d < .7, `${r.d}`); assert.ok(r.late.filter((t) => t < 5).length < 80); });
+test('if fewer pixels do not help, the sharp picture comes back', () => { const r = run(() => 28, 20); assert.equal(r.d, 1); });
+test('very late frames count, and the picture recovers afterwards', () => { const cost = (d, t) => t > 5 && t < 15 ? 30 + 170 * d * d : 6; let low = 1; const r = run((d, t) => { low = Math.min(low, d); return cost(d, t); }, 90); assert.ok(low <= .75, `${low}`); assert.ok(r.d > .85, `${r.d}`); });
+test('a phone held at 30 frames a second by power saving is left alone, not made blurry again and again', () => { let soft = 0; const r = run((d) => { if (d < 1) soft++; return 30; }, 180); assert.equal(r.d, 1); assert.ok(soft / r.n < .07, `${soft / r.n}`); });

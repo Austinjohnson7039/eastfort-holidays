@@ -5,7 +5,7 @@ export default {
 
   // Contact details. Leave '' to hide one. WhatsApp: country code + number, digits only, e.g. '919876543210'.
   phone: '+91 98470 05764',
-  whatsapp: '',
+  whatsapp: '919847005764',
   email: '',
   mapsUrl: '',
 

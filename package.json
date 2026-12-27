@@ -8,7 +8,7 @@
     "build": "node scripts/node.mjs node_modules/vite/bin/vite.js build",
     "build:pages": "node scripts/node.mjs node_modules/vite/bin/vite.js build --mode pages --outDir dist-pages",
     "start": "node scripts/node.mjs server/server.mjs",
-    "test": "node scripts/node.mjs --test server/bookings.test.mjs",
+    "test": "node scripts/node.mjs --test server/bookings.test.mjs server/tuner.test.mjs",
     "textures": "python scene/textures.py",
     "bake": "node scene/bake.mjs"
   },
