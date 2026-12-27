@@ -11,7 +11,7 @@ import { join, normalize, extname, sep, dirname } from 'node:path'; import { fil
 import cfg from '../site.config.js'; import { openStore, Refused } from './bookings.mjs'; import { isDate, nights } from '../src/dates.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), br = promisify(brotliCompress);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.woff': 'font/woff', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8' };
 const SAFE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' blob: data:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" };
 
 export function createApp({ dataDir = join(ROOT, 'data'), dist = join(ROOT, 'dist'), password = process.env.ADMIN_PASSWORD, proxy = process.env.TRUST_PROXY === '1' } = {}) {
@@ -45,6 +45,10 @@ export function createApp({ dataDir = join(ROOT, 'data'), dist = join(ROOT, 'dis
     let f = files.get(full); if (!f || f.m !== st.mtimeMs) { const raw = await readFile(full), ext = extname(full); f = { m: st.mtimeMs, raw, type: TYPES[ext] || 'application/octet-stream', tag: `"${createHash('sha1').update(raw).digest('base64url').slice(0, 16)}"`, br: /html|js|css|svg/.test(ext) ? await br(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }) : null }; files.set(full, f); }
     const h = { ...SAFE, 'Content-Type': f.type, ETag: f.tag, 'Cache-Control': p.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : /\.html$/.test(p) ? 'no-cache' : 'public, max-age=86400, stale-while-revalidate=604800' };
     if (q.headers['if-none-match'] === f.tag) { r.writeHead(304, h); return r.end(); } let body = f.raw; if (f.br) { h.Vary = 'Accept-Encoding'; if (/\bbr\b/.test(q.headers['accept-encoding'] || '')) { body = f.br; h['Content-Encoding'] = 'br'; } }
+    if (f.type === 'video/mp4') { // phones ask for a film in pieces and refuse to play it otherwise
+      h['Accept-Ranges'] = 'bytes'; const m = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range || ''), n = body.length;
+      if (m && (m[1] || m[2])) { const a = m[1] ? +m[1] : Math.max(0, n - m[2]), b = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1; if (a > b) { r.writeHead(416, { ...SAFE, 'Content-Range': `bytes */${n}` }); return r.end(); } h['Content-Range'] = `bytes ${a}-${b}/${n}`; h['Content-Length'] = b - a + 1; r.writeHead(206, h); return r.end(q.method === 'HEAD' ? undefined : body.subarray(a, b + 1)); }
+    }
     h['Content-Length'] = body.length; r.writeHead(200, h); r.end(q.method === 'HEAD' ? undefined : body);
   }
   const server = http.createServer(async (q, r) => {

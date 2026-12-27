@@ -9,6 +9,9 @@ export default {
   email: '',
   mapsUrl: '',
 
+  // The waterfall in the nearby attractions section. Put its real name here, and the distance if you want it shown, e.g. '12 km away'.
+  waterfall: { name: 'The waterfall', distance: '' },
+
   // rate: price per night (or per event for the hall) in rupees, or null to show "we'll confirm the rate".
   // units: how many can be sold for the same night. The booking calendar uses this to stop double bookings.
   stays: {

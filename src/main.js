@@ -2,7 +2,7 @@ import cfg from '../site.config.js';
 import { STOPS, ease } from './path.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], base = import.meta.env.BASE_URL;
-const NAMES = ['Arrival', 'Garden', 'Rooms', 'Play area', 'Kitchen', 'Party hall', 'Pool'], END = STOPS.length - 1;
+const NAMES = ['Arrival', 'Garden', 'Rooms', 'Campfire', 'Kitchen', 'Party hall', 'Wings wall', 'Rain dance', 'Pool'], END = STOPS.length - 1;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)'), walk = $('#walk'), canvas = $('#view'), stage = $('#stage'), root = document.documentElement;
 
 /* page content driven by data */
@@ -10,10 +10,12 @@ const cards = [ // picture, place on the walk, heading, text, size, what to book
   ['garden', 'rooms', 'Garden view rooms', 'In the main house, looking out at the lawn and the coconut palms.', 'wide', 'garden', 'Book a garden room'],
   ['dorm', 'rooms', 'Dorm room for nine', 'Nine beds in one room on the top floor, for groups who want to stay together.', 'wide', 'dorm', 'Book the dorm'],
   ['pool', 'pool', 'Pool', 'With a stone waterfall wall that lights up after dark.', ''],
-  ['play', 'play', 'Play area', 'Somewhere for the children to burn it off.', ''],
-  ['kitchen', 'kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', ''],
+  ['rain', 'rain', 'Rain dance', 'Spray from overhead and coloured lights, right beside the pool.', ''],
+  ['campfire', 'campfire', 'Campfire', 'Log seats around a stone fire ring, under string lights.', ''],
   ['hall', 'hall', 'Party hall', 'For birthdays, weddings, reunions and company events.', 'wide', 'hall', 'Ask for a date'],
+  ['kitchen', 'kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', 'wide'],
   ['lawn', 'garden', 'Garden and gazebo', 'Swing seats, a gazebo and a hand-painted wall, all under the trees.', 'wide'],
+  ['wings', 'wings', 'Wings wall', 'A painted pair of wings at just the right height for a photo.', 'wide'],
 ];
 $('#cards').innerHTML = cards.map(([img, stop, h, p, c, k, b]) => `<article class="card ${c}"><a href="#${stop}" data-stop="${stop}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="960" height="640" src="${base}posters/${img}-card.webp${__V__}" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${k}">${b}</button>` : ''}</article>`).join('');
 $('#stops').innerHTML = NAMES.map((n, i) => `<li><button data-stop="${i}" aria-label="${n}"><span>${n}</span></button></li>`).join('');
@@ -93,6 +95,20 @@ const start = async () => {
   } catch (e) { console.warn('3D walk unavailable, showing stills instead.', e); stills(); }
 };
 setTimeout(start, 80);
+
+/* nearby waterfall: the film loads only when it is about to be seen, and plays without sound */
+{
+  const v = $('#fall'), b = $('#fall-play'), a = $('#fall-ask'), w = cfg.waterfall, still = reduce.matches || navigator.connection?.saveData; let held = still, seen = false;
+  $('#fall-name').textContent = w.name + (w.distance ? `, ${w.distance}` : '');
+  const ask = cfg.whatsapp ? `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(`Hello ${cfg.name}, how do I get to the waterfall from the resort?`)}` : cfg.phone && `tel:${cfg.phone.replace(/[^+\d]/g, '')}`;
+  if (ask) { a.hidden = false; a.href = ask; if (cfg.whatsapp) { a.target = '_blank'; a.rel = 'noopener'; } }
+  const label = () => { b.classList.toggle('on', !v.paused); b.setAttribute('aria-label', v.paused ? 'Play the waterfall video' : 'Pause the waterfall video'); };
+  const play = () => { if (!v.src) v.src = `${base}video/waterfall.mp4`; v.muted = true; v.play().catch(() => {}); };
+  v.addEventListener('play', label); v.addEventListener('pause', label);
+  b.onclick = v.onclick = () => { held = !v.paused; if (held) v.pause(); else play(); };
+  new IntersectionObserver((e, o) => { if (e.some((x) => x.isIntersecting)) { v.poster = `${base}posters/waterfall.webp${__V__}`; o.disconnect(); } }, { rootMargin: '900px' }).observe(v);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (!seen) v.pause(); else if (!held) play(); }, { threshold: .35 }).observe(v);
+}
 
 /* photo tilt */
 if (matchMedia('(pointer:fine)').matches && !reduce.matches) $$('.tilt').forEach((f) => {

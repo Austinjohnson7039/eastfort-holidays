@@ -11,13 +11,17 @@ const rr = (a, b) => a + rnd() * (b - a);
 const lin = (h) => new THREE.Color(h);
 const srgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
-export const POOL = { x0: 13.6, x1: 21.4, z0: 15.7, z1: 28.3, depth: 1.35, y: -0.1, kids: 26.1, ladder: 20.05, lamps: [17.4, 20.9, 24.4] };
-export const FALL = { x: 21.95, z: 21.3, w: 1.9, y: 2.02 };
-export const GROUND = { x0: -30, x1: 34, z0: -12, z1: 50 };
+// The pool lies behind the house and to its left as you face it (10:50 on a clock). Sizes are measured from the night photo:
+// the ladder is on the short near end, the waterfall wall on the long side to its left, the children's end is farthest away.
+export const POOL = { x0: -15.4, x1: -9.3, z0: -26.8, z1: -15.4, depth: 1.35, y: -0.1, kids: -23.85, ladder: -12.62, lamps: [-22.6, -19.8, -17] };
+export const FALL = { x: -15.7, z: -20.8, w: 1.05, y: 1.31 };
+export const FIRE = { x: 14.4, y: .2, z: 5.4 };
+export const RAIN = { x: -2.6, z: -20.4, ry: .32, h: 2.62, floor: .22, half: 2.2, jets: [[0, 0], [1.3, 0], [-1.3, 0], [.65, 1.2], [-.65, 1.2], [.65, -1.2], [-.65, -1.2], [1.75, 1.5], [-1.75, -1.5]] };
+export const GROUND = { x0: -30, x1: 34, z0: -38, z1: 50 };
 export const SUN = V(-0.6, 0.47, 0.66).normalize();
 
 // average linear albedo of textured materials, used for bounced light
-const AVG = { plaster: [.86, .85, .82], wood: [.27, .16, .08], pavers: [.33, .11, .08], gravel: [.17, .17, .18], chef: [.75, .62, .42], mural: [.08, .17, .06], dash: [.04, .04, .037], bark: [.17, .13, .09], tiles: [.12, .13, .13], pooltile: [.12, .42, .42], broadleaf: [.06, .2, .04] };
+const AVG = { plaster: [.86, .85, .82], wood: [.27, .16, .08], pavers: [.33, .11, .08], gravel: [.17, .17, .18], chef: [.75, .62, .42], mural: [.08, .17, .06], wings: [.16, .07, .10], dash: [.04, .04, .037], bark: [.17, .13, .09], tiles: [.12, .13, .13], pooltile: [.12, .42, .42], broadleaf: [.06, .2, .04] };
 
 export function buildScene() {
   seed = 7;
@@ -128,7 +132,7 @@ export function buildScene() {
   /* ───────── paths ───────── */
   const kerb = (x, z, w, d) => box('plaster', x, .03, z, w, .1, d, { tint: '#8f8b80', seg: .8 });
   const paver = (x0, x1, z0, z1) => { box('pavers', (x0 + x1) / 2, .02, (z0 + z1) / 2, x1 - x0, .06, z1 - z0, { uv: 1.6, uv0: 0, seg: .4 }); mask(x0 - .15, x1 + .15, z0 - .1, z1 + .1); };
-  // from the front steps to a crossing path: left to the hall, right to the play area and pool
+  // from the front steps to a crossing path: left to the hall and the pool, right to the campfire
   const PW = 1.1, CZ0 = 13.2, CZ1 = 15.1; paver(-PW, PW, 3.2, CZ0); paver(-12.9, 10.6, CZ0, CZ1); for (const s of [-1, 1]) kerb(s * (PW + .06), (3.4 + CZ0) / 2, .12, CZ0 - 3.4); kerb((-12.9 - PW) / 2, CZ0 - .06, 12.9 - PW, .12); kerb((PW + 10.6) / 2, CZ0 - .06, 10.6 - PW, .12); kerb(-1.15, CZ1 + .06, 23.5, .12);
   box('pavers', 0, .015, 2.6, 13.5, .06, 1.6, { uv: 1.6, uv0: 0, seg: .4 }); mask(-6.9, 6.9, 0, 3.4);
   const slabs = (pts) => pts.forEach(([x, z, w = 1.05, d = .8, ry = 0]) => { soft('plaster', x, .03, z, w, .07, d, .015, { tint: '#b9b3a4', q: 1, ry: ry + (rnd() - .5) * .08, jitter: .16, uv: 1.4 }); mask(x - w / 2, x + w / 2, z - d / 2, z + d / 2); });
@@ -142,7 +146,7 @@ export function buildScene() {
     box('gloss', 0, .3, .9, 6.5, .3, 1.9, { tint: '#2a2c2b', seg: .5 });
     wall('plaster', 'x', 0, -6, 6, .45, 3.2, .2, [[-2, -1, .45, 2.65], [1, 2, .45, 2.65], [-2.72, -2.28, .75, 2.6], [2.28, 2.72, .75, 2.6], [-5.1, -4.3, .95, 2.6], [4.3, 5.1, .95, 2.6]], { tint: W });
     wall('plaster', 'x', 0, -6, 6, 3.2, 6.15, .2, [[-2.75, -.35, 3.4, 5.6], [.35, 2.75, 3.4, 5.6], [-5, -4.45, 3.7, 5.55], [4.45, 5, 3.7, 5.55]], { tint: W });
-    wall('plaster', 'z', -6, -8, 0, .45, 6.15, .2, [[-5.4, -4.2, 4.1, 5.5]], { tint: W }); wall('plaster', 'z', 6, -8, 0, .45, 6.15, .2, [], { tint: W }); wall('plaster', 'x', -8, -6, 6, .45, 6.15, .2, [], { tint: W });
+    wall('plaster', 'z', -6, -8, 0, .45, 6.15, .2, [[-5.4, -4.2, 4.1, 5.5]], { tint: W, seg: .2 }); wall('plaster', 'z', 6, -8, 0, .45, 6.15, .2, [], { tint: W }); wall('plaster', 'x', -8, -6, 6, .45, 6.15, .2, [], { tint: W });
     box('plaster', 0, 3.28, 0.14, 12.5, .13, .14, { tint: W, seg: .5 });
     // portico + balcony
     for (const x of [-2.98, 0, 2.98]) { box('plaster', x, 1.8, 1.65, .34, 2.75, .34, { tint: W, seg: .45 }); box('plaster', x, 4.75, 1.65, .34, 2.75, .34, { tint: W, seg: .45 }); }
@@ -217,64 +221,86 @@ export function buildScene() {
     rod('metal', V(9.55, 0, 20.9), V(9.55, .82, 20.9), .028, { tint: '#8d948f' }); lathe('gloss', [[0, .8], [.1, .8], [.24, .9], [.27, .97], [.25, .97], [.2, .9], [0, .86]], 9.55, 0, 20.9, { tint: '#f7f6f1', n: 20 }); rod('metal', V(9.78, .95, 20.9), V(9.7, 1.12, 20.9), .012, { tint: '#c9cfcb' });
   }
 
-  /* ───────── pool with the waterfall wall, ahead and to the left of the front door ───────── */
+  /* ───────── pool with the waterfall wall, behind the house ───────── */
   {
-    const { x0, x1, z0, z1, depth: D } = POOL, st = '#cfc5b1', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, FX = FALL.x, WZ = FALL.z, KZ = POOL.kids; mask(10.5, 24.6, 13, z1 + 2);
+    const { x0, x1, z0, z1, depth: D } = POOL, st = '#cfc5b1', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, FX = FALL.x, WZ = FALL.z, KZ = POOL.kids, SX = x0 - 1.9; mask(SX - .4, x1 + 2.7, z0 - 1.9, z1 + 2.8);
     const deck = (a, b, c, d) => { for (let x = a; x < b - .01; x += 1) for (let z = c; z < d - .01; z += 1) { const w = Math.min(1, b - x), h = Math.min(1, d - z); box('plaster', x + w / 2, .035, z + h / 2, w - .014, .07, h - .014, { tint: st, jitter: .1, seg: .5, uv: 1.6 }); } box('plaster', (a + b) / 2, 0, (c + d) / 2, b - a, .06, d - c, { tint: '#7f796b', seg: 1 }); };
-    deck(10.6, x0 - .3, 13, z1 + 1.4); deck(x0 - .3, FX, 13, z0 - .3); deck(x0 - .3, FX, z1 + .3, z1 + 1.4); deck(x1 + .3, FX + .5, z0 - .3, z1 + .3);
+    deck(SX, x1 + 2.6, z1 + .3, z1 + 2.7); deck(x1 + .3, x1 + 2.6, z0 - 1.3, z1 + .3); deck(SX, x1 + .3, z0 - 1.3, z0 - .3); deck(SX, x0 - .3, z0 - .3, z1 + .3);
     for (const [x, z, w, d] of [[cx, z0 - .14, x1 - x0 + .62, .34], [cx, z1 + .14, x1 - x0 + .62, .34], [x0 - .14, cz, .34, z1 - z0], [x1 + .14, cz, .34, z1 - z0]]) soft('plaster', x, .06, z, w, .08, d, .03, { tint: '#ece4d3', q: 2, seg: .5 });
     const face = (w, h, m) => put('pooltile', new THREE.PlaneGeometry(w, h, Math.ceil(w / .5), Math.ceil(h / .35)), m, { uv: 1.6, uv0: 0 });
     face(x1 - x0, z1 - z0, T(cx, -D, cz, 0, -Math.PI / 2)); face(x1 - x0, D + .05, T(cx, -D / 2 + .02, z0)); face(x1 - x0, D + .05, T(cx, -D / 2 + .02, z1, Math.PI)); face(z1 - z0, D + .05, T(x0, -D / 2 + .02, cz, Math.PI / 2)); face(z1 - z0, D + .05, T(x1, -D / 2 + .02, cz, -Math.PI / 2));
-    for (const z of POOL.lamps) for (const [x, s] of [[x0 + .03, 1], [x1 - .03, -1]]) lamp(x + s * .25, -.62, z, 3.4, '#6df5cc', { r: .2, halo: 0 }); lamp(cx - 1.6, -.3, KZ + 1.2, 3.2, '#cfeaff', { r: .2, halo: 0 }); lamp(cx + 1.6, -.3, KZ + 1.2, 3.2, '#cfeaff', { r: .2, halo: 0 });
+    for (const z of POOL.lamps) for (const [x, s] of [[x0 + .03, 1], [x1 - .03, -1]]) lamp(x + s * .25, -.62, z, 2.9, '#6df5cc', { r: .2, halo: 0 }); for (const s of [-1, 1]) lamp(cx + s * 1.4, -.3, KZ - 1.2, 2.6, '#cfeaff', { r: .2, halo: 0 });
     // rail between the main pool and the children's end
-    const CH = '#dfe5e3'; for (const y of [.36, -.02]) rod('metal', V(x0 + .05, y, KZ), V(x1 - .05, y, KZ), .021, { tint: CH, n: 8 }); for (let x = x0 + .35; x < x1; x += .42) rod('metal', V(x, -.3, KZ), V(x, .36, KZ), .013, { tint: CH, n: 6 });
-    // chrome ladder loops
-    for (const z of [POOL.ladder, POOL.ladder + .56]) { const c = new THREE.CatmullRomCurve3([V(x0 - .52, .07, z), V(x0 - .53, .3, z), V(x0 - .72, .58, z), V(x0 - .66, .86, z), V(x0 - .4, .98, z), V(x0 - .1, .84, z), V(x0 + .12, .5, z), V(x0 + .2, .1, z), V(x0 + .2, -.5, z)]); put('metal', new THREE.TubeGeometry(c, 34, .026, 10), I4, { tint: CH }); cyl('metal', x0 - .52, .085, z, .07, .07, .03, { tint: CH, n: 18 }); } box('metal', x0 + .22, -.06, POOL.ladder + .28, .12, .03, .5, { tint: '#6f7a78' });
+    const CH = '#dfe5e3'; for (const y of [.3, -.02]) rod('metal', V(x0 + .05, y, KZ), V(x1 - .05, y, KZ), .021, { tint: CH, n: 8 }); for (let x = x0 + .3; x < x1; x += .3) rod('metal', V(x, -.3, KZ), V(x, .3, KZ), .013, { tint: CH, n: 6 });
+    // ladder handles: foot 11 cm behind the edge, leaning back over the deck, round the top and straight down into the water
+    for (const x of [POOL.ladder, POOL.ladder + .55]) { const p = (d, y) => V(x, y, z1 + d), c = new THREE.CatmullRomCurve3([p(.12, .09), p(.13, .2), p(.29, .4), p(.4, .56), p(.33, .71), p(.17, .77), p(.01, .69), p(-.12, .5), p(-.16, .36), p(-.16, .1), p(-.16, -.35), p(-.16, -.95)], false, 'centripetal'); put('metal', new THREE.TubeGeometry(c, 60, .024, 12), I4, { tint: '#b4d3e8' }); lathe('metal', [[.0, .035], [.045, .035], [.07, .012], [.075, 0]], x, .1, z1 + .12, { tint: '#b4d3e8', n: 20 }); }
+    for (const y of [-.16, -.42, -.68]) { box('metal', POOL.ladder + .275, y, z1 - .17, .53, .03, .1, { tint: '#5d6765', seg: .3 }); }
     // stepped waterfall wall: tiled stone, warm light under the coping, green light behind the water
-    at(T(FX, 0, WZ, -Math.PI / 2), () => {
+    at(T(FX, 0, WZ, Math.PI / 2, 0, 0, V(.5, .64, .5)), () => {
       const hAt = (x) => { const q = Math.abs(x); return q > 2.95 ? 1.1 : 1.1 + 1.13 * Math.sqrt(Math.max(0, 1 - ((q - 1.77) / 1.18) ** 2)); };
-      const front = (xs, hs, z = 0, flipX = 1) => { const M = 9, pos = [], id = []; xs.forEach((x, i) => { for (let j = 0; j <= M; j++) pos.push(x, hs[i] * j / M, z); }); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < M; j++) { const k = i * (M + 1) + j; id.push(k, k + M + 1, k + 1, k + M + 1, k + M + 2, k + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(id); g.computeVertexNormals(); put('dash', g, I4, { uv: 1.6, uv0: 0 }); };
+      const front = (xs, hs, z = 0) => { const M = 9, pos = [], id = []; xs.forEach((x, i) => { for (let j = 0; j <= M; j++) pos.push(x, hs[i] * j / M, z); }); for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < M; j++) { const k = i * (M + 1) + j; id.push(k, k + M + 1, k + 1, k + M + 1, k + M + 2, k + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(id); g.computeVertexNormals(); put('dash', g, I4, { uv: 2.9, uv0: 0 }); };
       const arc = Array.from({ length: 11 }, (_, i) => 1.77 + 1.18 * Math.cos(i / 10 * Math.PI / 2)), seq = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
       front(seq(-3.8, -2.95, 3), Array(4).fill(1.1)); front(arc.map((x) => -x), arc.map(hAt)); front(seq(-1.77, 1.77, 12), Array(13).fill(2.55)); front([...arc].reverse(), [...arc].reverse().map(hAt)); front(seq(2.95, 3.8, 3), Array(4).fill(1.1));
-      for (const s of [-1, 1]) { box('dash', s * 3.79, .55, -.28, .02, 1.1, .56, { uv: 1.6 }); box('dash', s * 1.76, 2.39, -.28, .02, .32, .56, { uv: 1.6 }); }
+      for (const s of [-1, 1]) { box('dash', s * 3.79, .55, -.28, .02, 1.1, .56, { uv: 2.9 }); box('dash', s * 1.76, 2.39, -.28, .02, .32, .56, { uv: 2.9 }); }
       box('plaster', 0, .55, -.58, 7.6, 1.1, .04, { tint: '#3a3833', seg: 1 }); box('plaster', 0, 1.7, -.58, 3.6, 1.7, .04, { tint: '#3a3833', seg: 1 });
       const C = '#d8ccb4', G = '#ffab45', top = (p, q) => { beam('plaster', p.clone().setZ(-.24), q.clone().setZ(-.24), .7, .085, { tint: C }); const d = q.clone().sub(p).normalize(), n = V(d.y, -d.x, 0).multiplyScalar(.062); beam('glow', p.clone().add(n).setZ(.03), q.clone().add(n).setZ(.03), .02, .022, { tint: G }); };
       top(V(-3.86, 1.14, 0), V(-2.93, 1.14, 0)); top(V(2.93, 1.14, 0), V(3.86, 1.14, 0)); top(V(-1.83, 2.59, 0), V(1.83, 2.59, 0));
       for (let i = 0; i < 10; i++) { const p = V(-arc[i], hAt(arc[i]) + .04, 0), q = V(-arc[i + 1], hAt(arc[i + 1]) + .04, 0); top(p, q); top(V(-q.x, q.y, 0), V(-p.x, p.y, 0)); }
-      for (const [x, y] of [[-3.4, .95], [3.4, .95], [-2.66, 1.6], [2.66, 1.6], [-2.05, 2.02], [2.05, 2.02], [-1.3, 2.38], [1.3, 2.38], [-.45, 2.4], [.45, 2.4]]) lamp(x, y, .24, .62, '#ff9a3c', { r: .12, halo: .1 });
-      for (const x of [-3.2, -1.62, 1.62, 3.2]) { cyl('metal', x, .13, .14, .05, .05, .2, { tint: '#2b2a26', n: 10 }); cyl('glow', x, .24, .14, .04, .04, .02, { tint: '#ffc36e', n: 10 }); lamp(x, .3, .2, 1.1, '#ff9f48', { r: .06, halo: .16 }); }
-      box('metal', 0, 2.07, .05, FALL.w + .16, .05, .16, { tint: '#8b928f' }); box('glow', 0, 2.035, .09, FALL.w, .03, .1, { tint: '#8bff1f' });
-      for (const x of [-.62, 0, .62]) { lamp(x, 1.86, .3, 1.7, '#6cff2e', { r: .12, halo: .2 }); lamp(x, .12, .62, .7, '#8dffb8', { r: .15, halo: 0 }); }
+      for (const [x, y] of [[-3.4, .95], [3.4, .95], [-2.66, 1.6], [2.66, 1.6], [-2.05, 2.02], [2.05, 2.02], [-1.3, 2.38], [1.3, 2.38], [-.45, 2.4], [.45, 2.4]]) lamp(x, y, .3, .24, '#ff9a3c', { r: .06, halo: .06 });
+      box('metal', 0, 2.07, .05, FALL.w * 2 + .16, .05, .16, { tint: '#8b928f' }); box('glow', 0, 2.03, .1, FALL.w * 2, .035, .12, { tint: '#8bff1f' });
+      for (const x of [-.7, 0, .7]) { lamp(x, 1.86, .5, .8, '#6cff2e', { r: .08, halo: .13 }); lamp(x, .16, 1.3, .55, '#8dffb8', { r: .15, halo: 0 }); }
     });
     // slatted screen behind it, carrying the sign
-    for (let z = 13.5; z < 30.2; z += .19) { const h = Math.abs(z - WZ) < 4.3 ? 5.3 : 3.1; box('terra', 23.86, h / 2, z, .05, h, .1, { tint: '#2a221a', seg: 1.05 }); } box('terra', 23.95, 1.55, 21.8, .03, 3.1, 16.8, { tint: '#15110d', seg: .8 }); box('terra', 23.95, 4.2, WZ, .03, 2.2, 8.6, { tint: '#15110d', seg: .6 });
-    for (const [z, y, c, i] of [[WZ - 1.5, 4.1, '#ff9a35', 3], [WZ, 4.2, '#ff9a35', 3.4], [WZ + 1.5, 4.1, '#ff9a35', 3], [WZ - 2.45, 3.5, '#4dff55', 1.5], [WZ + 2.45, 3.5, '#4dff55', 1.5]]) lamp(23.25, y, z, i, c, { r: .3, halo: 0 });
-    // retaining steps, tiled end wall and mesh fence at the children's end
-    box('plaster', 22.95, .45, 27.4, 1.2, .9, 4.4, { tint: '#aea58f', seg: .5 }); box('plaster', 23.3, .68, 27.4, .62, 1.36, 4.4, { tint: '#b7ae98', seg: .5 });
-    const ez = z1 + 1.55; box('dash', 17.4, .6, ez + .12, 12.6, 1.2, .24, { uv: 1.6, uv0: 0, seg: .4 }); box('plaster', 17.4, 1.24, ez + .12, 12.8, .08, .34, { tint: '#d8ccb4', seg: .6 }); for (let x = 11.2; x < 24; x += 2.1) rod('metal', V(x, 1.2, ez + .12), V(x, 2.95, ez + .12), .03, { tint: '#8f9894', n: 6 }); rod('metal', V(11.2, 2.92, ez + .12), V(23.8, 2.92, ez + .12), .022, { tint: '#8f9894' }); for (let x = 9.6; x < 23.8; x += .3) for (const s of [-1, 1]) { const u = s > 0 ? x : x + 1.65, v = s > 0 ? x + 1.65 : x; if (Math.min(u, v) < 11.2 || Math.max(u, v) > 23.8) continue; rod('metal', V(u, 1.28, ez + .12), V(v, 2.92, ez + .12), .005, { tint: '#8f9894', n: 3 }); }
-    for (const [z, k] of [[14.2, 'areca'], [15.2, 'fern'], [16, 'areca'], [16.9, 'heliconia'], [25.9, 'fern']]) { grow(k, [23, .02, z, rnd() * 6, rr(.8, 1.15)]); } for (const z of [14.6, 16.4]) { lamp(22.6, .3, z, 1.6, '#ffb45e', { r: .08, halo: .2 }); cyl('glow', 22.6, .2, z, .035, .035, .03, { tint: '#ffd49a', n: 8 }); }
-    for (const [x, z, r, h, t] of [[11.3, 16.6, .3, .5, '#5b5c57'], [11.3, 27.6, .32, .55, '#5b5c57'], [12.6, 29.2, .28, .46, '#8d6a45']]) { pot(x, .07, z, r, h, t); grow('areca', [x, h, z, rnd() * 6, r * 1.9]); }
-    for (const [x, z] of [[11.1, 15.6], [12.9, 14.0], [11.1, 24.2]]) { box('wood', x, .15, z, .22, .3, .22, { tint: '#8f6038' }); lantern(x, .62, z, { drop: .02, i: 1.2 }); }
+    for (let z = z0 - 1.2; z < z1 + 2.7; z += .19) { const h = Math.abs(z - WZ) < 2.8 ? 3.75 : 2.3; box('terra', SX, h / 2, z, .05, h, .1, { tint: '#2a221a', seg: 1.05 }); } box('terra', SX - .09, 1.15, cz + .75, .03, 2.3, z1 - z0 + 3.9, { tint: '#15110d', seg: .8 }); box('terra', SX - .09, 3, WZ, .03, 1.5, 5.6, { tint: '#15110d', seg: .6 });
+    for (const [z, y, c, i] of [[WZ - 1, 2.8, '#ff9a35', 1.3], [WZ, 2.9, '#ff9a35', 1.5], [WZ + 1, 2.8, '#ff9a35', 1.3], [WZ - 1.6, 2.4, '#4dff55', .7], [WZ + 1.6, 2.4, '#4dff55', .7]]) lamp(SX + .5, y, z, i, c, { r: .3, halo: 0 });
+    // retaining steps beside the wall, tiled end wall and mesh fence at the children's end
+    const sz = (WZ - 2.05 + z0 - 1.3) / 2, sl = WZ - 2.05 - z0 + 1.3; box('plaster', x0 - .75, .28, sz, .8, .56, sl, { tint: '#aea58f', seg: .5 }); box('plaster', x0 - 1.2, .46, sz, .6, .92, sl, { tint: '#b7ae98', seg: .5 });
+    const ez = z0 - 1.42, e0 = SX, e1 = x1 + 2.6; box('dash', (e0 + e1) / 2, .5, ez, e1 - e0, 1, .24, { uv: 1.6, uv0: 0, seg: .4 }); box('plaster', (e0 + e1) / 2, 1.04, ez, e1 - e0 + .2, .08, .34, { tint: '#d8ccb4', seg: .6 }); for (let x = e0 + .1; x < e1; x += 2) rod('metal', V(x, 1, ez), V(x, 2.6, ez), .03, { tint: '#8f9894', n: 6 }); rod('metal', V(e0, 2.57, ez), V(e1, 2.57, ez), .022, { tint: '#8f9894' }); for (let x = e0 - 1.6; x < e1; x += .3) for (const s of [-1, 1]) { const u = s > 0 ? x : x + 1.5, v = s > 0 ? x + 1.5 : x; if (Math.min(u, v) < e0 || Math.max(u, v) > e1) continue; rod('metal', V(u, 1.08, ez), V(v, 2.57, ez), .005, { tint: '#8f9894', n: 3 }); }
+    for (const [z, k, q] of [[z1 + 1.7, 'areca', 1.05], [z1 + .7, 'fern', .8], [z1 - .4, 'heliconia', 1], [z1 - 1.4, 'areca', .85], [z1 - 2.5, 'fern', .75]]) grow(k, [x0 - 1.25, .05, z, rnd() * 6, q]); for (const z of [z1 + 1.2, z1 - 1]) { lamp(x0 - .8, .3, z, 1.2, '#ffb45e', { r: .08, halo: .16 }); cyl('glow', x0 - .8, .2, z, .035, .035, .03, { tint: '#ffd49a', n: 8 }); }
+    for (const [x, z, q, h, t] of [[x1 + 2.1, z0 + .2, .32, .55, '#5b5c57'], [x1 + 2.1, z1 - 4.6, .3, .5, '#5b5c57'], [x1 + .9, z0 - .8, .28, .46, '#8d6a45']]) { pot(x, .07, z, q, h, t); grow('areca', [x, h, z, rnd() * 6, q * 1.9]); }
+    for (const [x, z] of [[x0 - .35, z1 + .75], [x1 + 1.9, z1 - 2.2], [x1 + 1.9, z1 - 7.6]]) { box('wood', x, .15, z, .22, .3, .22, { tint: '#8f6038' }); lantern(x, .62, z, { drop: .02, i: 1.2 }); }
+    // two loungers on the long side
+    for (const z of [z1 - 5.9, z1 - 8.4]) at(T(x1 + 1.45, .07, z, -Math.PI / 2), () => { for (const s of [-.3, .3]) { box('wood', s, .27, 0, .05, .06, 1.9, { grain: 'z', tint: '#c79c6c' }); for (const q of [-.8, .75]) box('wood', s, .13, q, .05, .26, .05, { tint: '#c79c6c' }); } soft('fabric', 0, .35, .28, .62, .09, 1.3, .04, { tint: '#f4efe2', q: 2 }); soft('fabric', 0, .57, -.62, .62, .09, .72, .04, { tint: '#f4efe2', q: 2, rx: .72 }); });
   }
 
-  /* ───────── play area ───────── */
-  at(T(14.4, 0, 5.4, 1.683), () => at(T(-1.2, 0, -46.6), () => {
-    const S = '#d8bf8e'; cyl('plaster', 1.2, .02, 46.6, 5.4, 5.4, .05, { tint: S, n: 48, hs: 1, uv: 1 }); put('plaster', new THREE.RingGeometry(0.01, 5.4, 48, 10), T(1.2, .05, 46.6, 0, -Math.PI / 2), { tint: S, uv: 1 }); mask(-4.2, 6.6, 41.2, 52); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; cyl('wood', 1.2 + Math.cos(a) * 5.45, .08, 46.6 + Math.sin(a) * 5.45, .16, .15, .26 + rnd() * .08, { tint: '#a97b4a', n: 8 }); }
-    // tower + slide
-    at(T(-.9, .05, 47.4, .32), () => {
-      for (const x of [-.75, .75]) for (const z of [-.75, .75]) { box('wood', x, 1.55, z, .11, 3.1, .11, { grain: 'y', tint: '#c79c6c' }); }
-      box('wood', 0, 1.35, 0, 1.62, .08, 1.62, { tint: '#d8b48a' }); for (const [x, z, w, d] of [[-.75, 0, .05, 1.5], [.75, 0, .05, 1.5], [0, .75, 1.5, .05]]) for (const y of [1.65, 1.95]) box('wood', x, y, z, w, .14, d, { tint: '#8fbf6a' });
-      for (let i = 0; i < 4; i++) at(T(0, 0, 0, i * 1.5708), () => put('paint', polyGeo([V(-1.1, 2.75, 1.1), V(1.1, 2.75, 1.1), V(0, 3.8, 0)], .8), I4, { tint: i % 2 ? '#2f7a55' : '#3a8c63' }) || put('wood', flip(polyGeo([V(-1.1, 2.74, 1.1), V(1.1, 2.74, 1.1), V(0, 3.78, 0)], .8)), I4, { tint: '#c79c6c' }));
-      const n = 16; for (let i = 0; i < n; i++) { const f = (t) => V(0, 1.38 * (1 - t) ** 1.25 + .16 + .0 * t, -.8 - t * 2.9), p = f(i / n), q = f((i + 1) / n); beam('gloss', p, q, .56, .035, { tint: '#f2b632' }); for (const s of [-.3, .3]) beam('gloss', p.clone().add(V(s, .1, 0)), q.clone().add(V(s, .1, 0)), .04, .2, { tint: '#f2b632' }); }
-      for (const s of [-.35, .35]) rod('wood', V(s, 0, 1.7), V(s, 1.4, .85), .03, { tint: '#8f6038' }); for (let k = 1; k < 6; k++) rod('wood', V(-.35, k * .235, 1.7 - k * .143), V(.35, k * .235, 1.7 - k * .143), .025, { tint: '#d9798b' });
-    });
-    // swings
-    at(T(3.6, .05, 47.2, -.5), () => { for (const x of [-1.7, 1.7]) for (const s of [-1, 1]) beam('gloss', V(x + Math.sign(x) * .18, 0, s * .95), V(x, 2.45, 0), .1, .1, { tint: '#eef0ec' }); beam('gloss', V(-1.95, 2.48, 0), V(1.95, 2.48, 0), .12, .12, { tint: '#eef0ec' }); for (const [x, c, a] of [[-.75, '#2f7a55', .14], [.75, '#d9798b', -.1]]) at(T(x, 2.44, 0, 0, a), () => { for (const s of [-.2, .2]) rod('fabric', V(s, 0, 0), V(s, -1.95, 0), .012, { tint: '#cdb98c' }); box('gloss', 0, -1.96, 0, .46, .035, .2, { tint: c }); }); });
-    // see-saw and stepping stumps
-    at(T(1.3, .05, 43.7, 1.25), () => { cyl('wood', 0, .24, 0, .13, .13, .42, { rz: 1.571, tint: '#8f6038' }); at(T(0, .42, 0, 0, .13), () => { box('wood', 0, 0, 0, .24, .06, 2.8, { grain: 'z', tint: '#c79c6c' }); for (const s of [-1, 1]) { rod('metal', V(-.16, .2, s * .95), V(.16, .2, s * .95), .015, { tint: '#d9798b' }); rod('metal', V(0, 0, s * .95), V(0, .2, s * .95), .015, { tint: '#d9798b' }); soft('gloss', 0, .06, s * 1.22, .26, .05, .26, .02, { tint: '#2f7a55', q: 2 }); } }); });
-    for (const [x, z, h] of [[-3.2, 44.6, .22], [-2.7, 44, .34], [-2, 43.6, .26], [-1.3, 43.3, .4], [-.5, 43.1, .3]]) { cyl('wood', x, h / 2 + .04, z, .21, .2, h, { tint: '#a97b4a', n: 14 }); }
-    for (const [x, z] of [[-3.9, 42.4], [5.8, 42.6], [6.6, 49]]) { box('paint', x, 1.35, z, .07, 2.7, .07, { tint: '#23352b' }); lantern(x, 2.62, z, { drop: .05, i: 2.6 }); } festoon(V(-3.9, 2.75, 42.4), V(5.8, 2.75, 42.6), .45, 18, { i: .5 });
-  }));
+  /* ───────── rain dance: a shallow basin under a frame of spray pipes, beside the pool ───────── */
+  at(T(RAIN.x, 0, RAIN.z, RAIN.ry), () => {
+    const H = RAIN.half, h = RAIN.h + .12, S = '#a7b0ad', pipe = (a, b, c = .022) => rod('metal', V(a[0], RAIN.h, a[1]), V(b[0], RAIN.h, b[1]), c, { tint: '#c3cbc8', n: 7 }); mask(-H - .5, H + .5, -H - .5, H + .5);
+    box('plaster', 0, RAIN.floor / 2, 0, H * 2, RAIN.floor, H * 2, { tint: '#59666c', seg: .3 }); for (const s of [-1, 1]) { box('plaster', 0, .18, s * (H + .1), H * 2 + .4, .36, .2, { tint: '#b9b1a0', seg: .4 }); box('plaster', s * (H + .1), .18, 0, .2, .36, H * 2, { tint: '#b9b1a0', seg: .4 }); }
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { rod('metal', V(a * (H + .1), .3, b * (H + .1)), V(a * (H + .1), h, b * (H + .1)), .038, { tint: S, n: 9 }); cyl('metal', a * (H + .1), .375, b * (H + .1), .08, .08, .03, { tint: S, n: 14 }); }
+    for (const s of [-1, 1]) { rod('metal', V(-H - .1, h, s * (H + .1)), V(H + .1, h, s * (H + .1)), .034, { tint: S, n: 9 }); rod('metal', V(s * (H + .1), h, -H - .1), V(s * (H + .1), h, H + .1), .034, { tint: S, n: 9 }); }
+    const hex = Array.from({ length: 6 }, (_, i) => [Math.cos(i * Math.PI / 3) * 1.3, Math.sin(i * Math.PI / 3) * 1.3]); hex.forEach((p, i) => { pipe(p, hex[(i + 1) % 6]); pipe([0, 0], p, .016); }); pipe([1.3, 0], [H + .1, 0]); pipe([-1.3, 0], [-H - .1, 0]); pipe([.65, 1.2], [1.75, 1.5]); pipe([1.75, 1.5], [H + .1, 1.5]); pipe([-.65, -1.2], [-1.75, -1.5]); pipe([-1.75, -1.5], [-H - .1, -1.5]);
+    for (const [x, z] of RAIN.jets) cyl('metal', x, RAIN.h - .06, z, .035, .018, .09, { tint: '#6d7775', n: 9 });
+    for (const [a, b, c] of [[-1, 1, '#58b9ff'], [1, 1, '#ff74c8'], [1, -1, '#58b9ff'], [-1, -1, '#8f7bff']]) { box('paint', a * (H - .02), h - .14, b * (H - .02), .16, .1, .16, { tint: '#1b1f1e', ry: a * b * .78 }); ball('glow', a * (H - .12), h - .2, b * (H - .12), .045, { tint: c, n: 8, m: 6 }); lamp(a * (H - .35), h - .35, b * (H - .35), 3.6, c, { r: .1, halo: .34 }); }
+  });
+  slabs([[-6.2, -17.4, .9, .75, .5], [-5.4, -18.2, .9, .75, .6]]);
+
+  /* ───────── painted wings on the side of the house, lit from above ───────── */
+  {
+    const X = -6.11, z = -3.6, y = 1.86, w = 3.7, h = w * 879 / 1400; put('wings', new THREE.PlaneGeometry(w, h, 24, 16), T(X - .03, y, z, -Math.PI / 2), { keepUV: true });
+    for (const s of [-1, 1]) { box('paint', X - .02, y + s * (h / 2 + .03), z, .07, .06, w + .12, { tint: '#15161a', seg: .5 }); box('paint', X - .02, y, z + s * (w / 2 + .03), .07, h, .06, { tint: '#15161a', seg: .5 }); }
+    for (const q of [-1.15, 0, 1.15]) { rod('metal', V(X, y + h / 2 + .28, z + q), V(X - .62, y + h / 2 + .36, z + q), .014, { tint: '#23352b' }); cyl('metal', X - .62, y + h / 2 + .33, z + q, .075, .03, .1, { tint: '#23352b', n: 12 }); cyl('glow', X - .62, y + h / 2 + .275, z + q, .055, .055, .012, { tint: '#fff0d8', n: 12 }); lamp(X - .72, y + h / 2 + .2, z + q, 1.15, '#fff0dc', { r: .1, halo: .16 }); }
+    lamp(X - 1.5, .3, z, 1.5, '#ffe9d0', { r: .2, halo: 0 }); for (const s of [-1, 1]) { pot(X - .45, .02, z + s * 2.35, .27, .5, '#e7dfcd'); grow('areca', [X - .45, .44, z + s * 2.35, rnd() * 6, .55]); }
+    // the path round the side of the house to the pool
+    paver(-10.4, -6.9, 1.85, 3.35); paver(-10.4, -8.6, -12.7, 1.85); kerb(-10.46, -4.7, .12, 16.1); kerb(-8.54, -5.4, .12, 14.4);
+  }
+
+  /* ───────── campfire on the terrace beside the house ───────── */
+  at(T(FIRE.x, 0, FIRE.z), () => {
+    const S = '#b98a5e'; put('plaster', new THREE.RingGeometry(.01, 4.7, 56, 12), T(0, .035, 0, 0, -Math.PI / 2), { tint: S, uv: 1 }); mask(-4.6, 4.6, -4.6, 4.6);
+    for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283; soft('gravel', Math.cos(a) * 4.72, .05, Math.sin(a) * 4.72, .34, .16, .26, .06, { tint: '#b8b2a4', ry: -a + Math.PI / 2 + rr(-.2, .2), q: 2, jitter: .2 }); }
+    // stone ring, ash, crossed logs and embers
+    put('terra', new THREE.CircleGeometry(.72, 28), T(0, .06, 0, 0, -Math.PI / 2), { tint: '#2a2320' }); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283, q = rr(.9, 1.15); soft('gravel', Math.cos(a) * .82, .13, Math.sin(a) * .82, .33 * q, .26 * q, .27, .09, { tint: '#a39d92', ry: -a + Math.PI / 2, rx: rr(-.12, .12), q: 3, jitter: .25 }); }
+    for (let i = 0; i < 8; i++) { const a = i * .785 + rr(-.15, .15), R = rr(.42, .52); rod('bark', V(Math.cos(a) * R, .08, Math.sin(a) * R), V(-Math.cos(a) * .06, rr(.56, .72), -Math.sin(a) * .06), rr(.045, .062), { tint: i % 3 ? '#8a7360' : '#4b3d34', n: 8 }); } for (const [a, q] of [[.4, .1], [1.9, .13], [2.9, .11]]) rod('bark', V(Math.cos(a) * .5, q, Math.sin(a) * .5), V(-Math.cos(a) * .5, q, -Math.sin(a) * .5), .06, { tint: '#5a493e', n: 8 });
+    for (let i = 0; i < 34; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * .45; ball('glow', Math.cos(a) * q, .09 + rnd() * .05, Math.sin(a) * q, rr(.018, .042), { tint: ['#ff5a1e', '#ff7a28', '#e23a10'][i % 3], n: 5, m: 4, sy: .6 }); }
+    lamp(0, .95, 0, 21, '#ff8b3a', { r: .32, halo: .7 }); lamp(0, .32, 0, 3.4, '#ff6a24', { r: .2, halo: 0 });
+    // split-log seats all round, with an opening towards the path
+    for (const a of [-2.0, -1.15, -.3, .55, 1.4]) at(T(Math.cos(a) * 2.75, 0, Math.sin(a) * 2.75, -a + Math.PI / 2), () => { cyl('bark', 0, .27, 0, .21, .2, 1.75, { rz: 1.571, n: 14, hs: 5, uv: 1.1 }); for (const s of [-1, 1]) { put('wood', new THREE.CircleGeometry(.205, 16), T(s * .877, .27, 0, s * Math.PI / 2), { tint: '#d8b48a', uv: .8 }); cyl('bark', s * .55, .06, 0, .13, .12, .3, { rx: 1.571, n: 10 }); } soft('fabric', a > 0 ? .3 : -.25, .49, 0, .5, .05, .34, .02, { tint: a > .5 ? '#2f6b4c' : '#e9dcc0', q: 2 }); });
+    for (const [a, R] of [[2.35, 3.0], [-2.75, 3.1]]) { cyl('bark', Math.cos(a) * R, .22, Math.sin(a) * R, .21, .2, .42, { n: 14 }); put('wood', new THREE.CircleGeometry(.2, 18), T(Math.cos(a) * R, .432, Math.sin(a) * R, 0, -Math.PI / 2), { tint: '#d8b48a', uv: .8 }); }
+    // stacked firewood
+    at(T(2.5, 0, -3.5, -.55), () => { for (let j = 0; j < 4; j++) for (let i = 0; i < 7 - j; i++) { const x = (i - (6 - j) / 2) * .2, y = .13 + j * .17; cyl('bark', x, y, 0, .095, .095, .8, { rx: 1.571, n: 9 }); for (const s of [-1, 1]) put('wood', new THREE.CircleGeometry(.09, 9), T(x, y, s * .402, s > 0 ? 0 : Math.PI), { tint: '#d8b48a', uv: .5 }); } });
+    const P = [[-3.6, -4.1], [4.3, -3.6], [4.4, 3.9]]; for (const [x, z] of P) { box('paint', x, 1.35, z, .07, 2.7, .07, { tint: '#23352b' }); lantern(x, 2.62, z, { drop: .05, i: 1.6 }); } festoon(V(P[0][0], 2.75, P[0][1]), V(P[1][0], 2.75, P[1][1]), .45, 18, { i: .45 }); festoon(V(P[1][0], 2.75, P[1][1]), V(P[2][0], 2.75, P[2][1]), .45, 16, { i: .45 });
+  });
   // green shade net round the terrace beside the house
   for (const [x, z, w, d] of [[14.6, -1.9, 12.6, .02], [20.9, 5, .02, 13.8]]) box('fabric', x, .85, z, w, 1.6, d, { tint: '#1c5b47', seg: .7 }); for (let i = 0; i < 6; i++) rod('metal', V(8.4 + i * 2.5, 0, -1.93), V(8.4 + i * 2.5, 1.8, -1.93), .025, { tint: '#8f9894' }); for (let i = 0; i < 6; i++) rod('metal', V(20.93, 0, -1.5 + i * 2.6), V(20.93, 1.8, -1.5 + i * 2.6), .025, { tint: '#8f9894' });
 
@@ -339,28 +365,34 @@ export function buildScene() {
   for (const [x, z] of [[-4, 8.4], [-6.9, 10.6], [-7.2, 6.4], [4.1, 8.6], [6.6, 10.4]]) { clothTable(x, z, .85, '#ecc75f'); mask(x - .9, x + .9, z - .9, z + .9); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .4 + x; chair(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, -a - Math.PI / 2 + (rnd() - .5) * .25, { tint: '#fbfaf5', cushion: '#f3ead3' }); } at(T(x, .755, z), () => { pot(0, 0, 0, .07, .14, '#f3efe6'); lamp(0, .3, 0, .8, '#ffb161', { r: .12, halo: .3 }); cyl('glow', .18, .05, .1, .02, .012, .06, { tint: '#ffc36e', n: 6 }); }); grow('fern', [x, .86, z, rnd() * 6, .24]); }
   // path lights
   const post = (x, z) => { cyl('metal', x, .22, z, .04, .04, .44, { tint: '#23352b', n: 8 }); cyl('glow', x, .4, z, .043, .043, .06, { tint: '#ffd49a', n: 8 }); lamp(x, .46, z, .95, '#ffb870', { r: .08, halo: .22 }); };
-  for (const z of [5, 8.6, 12.2]) for (const s of [-1, 1]) post(s * 1.5, z); for (const x of [-11, -8, -5, -2, 5.4, 8.4]) post(x, x % 2 ? 12.8 : 15.5); for (const x of [-9.5, -6.5, -3.5, 6.9]) post(x, 15.5);
+  for (const z of [5, 8.6, 12.2]) for (const s of [-1, 1]) post(s * 1.5, z); for (const x of [-11, -8, -5, -2, 5.4, 8.4]) post(x, x % 2 ? 12.8 : 15.5); for (const x of [-9.5, -6.5, -3.5, 6.9]) post(x, 15.5); for (const z of [-.6, -6.8, -11]) post(-8.2, z); for (const z of [1, -7.2, -11.6]) post(-10.8, z); for (const [x, z] of [[-6.1, -15.2], [-5.6, -13]]) post(x, z);
   // strings of bulbs between the palms
   festoon(V(-4.5, 4.4, 5.6), V(-3.5, 4.6, 15.7), .8, 20, { i: .7 }); festoon(V(4.4, 4.4, 6.2), V(8.9, 4.6, 19.5), .9, 24, { i: .7 }); festoon(V(-3.3, 4.6, 16), V(8.6, 4.7, 21.8), .75, 24, { i: .7 }); festoon(V(-7.4, 4.5, 26.6), V(-3.5, 4.6, 16.1), .8, 22, { i: .6 });
 
+  festoon(V(-16.8, 3.6, -12.9), V(-6.3, 3.6, -13), .7, 24, { i: .6 }); for (const [x, z] of [[-16.8, -12.9], [-6.3, -13]]) box('paint', x, 1.82, z, .07, 3.64, .07, { tint: '#23352b' });
+
   /* ───────── planting ───────── */
-  const palms = [[-4.6, 5.4, 8.6], [4.5, 6, 9], [3.6, 10.8, 9.3], [-3.5, 15.9, 9.2], [9, 19.7, 10.4], [8.6, 21.9, 10], [8.9, 26.9, 10.6], [-9.8, 3.2, 9.4], [8.4, .4, 9.8], [22.3, 11.6, 10.4], [-7.5, 26.7, 8.8], [3.4, 31.4, 9.4], [-13.5, 28, 10], [5.4, 34.6, 10], [26.4, 17.4, 10.8], [26.2, 27.6, 10.2], [-11.8, 5.2, 9.6]];
+  const palms = [[-4.6, 5.4, 8.6], [4.5, 6, 9], [3.6, 10.8, 9.3], [-3.5, 15.9, 9.2], [9, 19.7, 10.4], [8.6, 21.9, 10], [8.9, 26.9, 10.6], [-12.6, -2.4, 9.4], [8.4, .4, 9.8], [22.3, 11.6, 10.4], [-7.5, 26.7, 8.8], [3.4, 31.4, 9.4], [-13.5, 28, 10], [5.4, 34.6, 10], [26.4, 17.4, 10.8], [26.2, 27.6, 10.2], [-13.6, 4.6, 9.6], [-18.8, -18.6, 10.4], [-19, -23.4, 9.8], [-16.9, -29.6, 10.6], [-5.6, -27, 10], [2.6, -25.6, 9.6], [3.2, -14.6, 10.2], [15.6, 19.4, 10.2], [18.8, 24.8, 9.6]];
   inst.palm = palms.map(([x, z, h], i) => { mask(x - .3, x + .3, z - .3, z + .3); lamp(x + .6, .15, z + .6, 1.5, '#ffd09a', { halo: 0, r: .1 }); return [x, 0, z, rnd() * 6.28, h, rr(-.06, .06), rr(-.06, .06), i % 2]; });
   const free = (x, z, p = 0) => !masks.some((m) => x > m[0] - p && x < m[1] + p && z > m[2] - p && z < m[3] + p);
-  inst.tree = []; for (let i = 0; i < 1400 && inst.tree.length < 150; i++) { const x = rr(-62, 66), z = rr(-48, 84); if (x > -28.5 && x < 31 && z > -13 && z < 47.5) continue; const d = Math.max(-28 - x, x - 31, -13 - z, z - 47, 0); if (rnd() < d / 42) continue; if (inst.tree.some((t) => Math.hypot(t[0] - x, t[2] - z) < 3.4)) continue; inst.tree.push([x, 0, z, rnd() * 6.28, rr(.8, 1.35)]); }
-  inst.thicket = []; for (let i = 0; i < 6000 && inst.thicket.length < 330; i++) { const x = rr(-48, 52), z = rr(-33, 68), d = Math.max(-28 - x, x - 31, -12.5 - z, z - 47.5); if (d < 0 || d > 19) continue; if (inst.thicket.some((t) => Math.hypot(t[0] - x, t[2] - z) < 1.9)) continue; inst.thicket.push([x, 0, z, rnd() * 6.28, rr(2.2, 3.5) + d * .16]); }
+  // how far a point lies outside the grounds: the front garden plus the pool garden behind the house
+  const outside = (x, z) => Math.min(Math.max(-28.5 - x, x - 31, -13 - z, z - 47.5), Math.max(-21.5 - x, x - 6.5, -31.5 - z, z + 11));
+  inst.tree = []; for (let i = 0; i < 2600 && inst.tree.length < 176; i++) { const x = rr(-62, 66), z = rr(-68, 84), d = outside(x, z); if (d < .4 || rnd() < d / 42) continue; if (inst.tree.some((t) => Math.hypot(t[0] - x, t[2] - z) < 3.4)) continue; inst.tree.push([x, 0, z, rnd() * 6.28, rr(.8, 1.35)]); }
+  for (const [x, z, q] of [[14.2, 21.6, .74], [20.6, 20.4, .86], [17, 27, .78], [22.8, 26.4, .9]]) inst.tree.push([x, 0, z, rnd() * 6.28, q]);
+  inst.thicket = []; for (let i = 0; i < 9000 && inst.thicket.length < 390; i++) { const x = rr(-48, 52), z = rr(-52, 68), d = outside(x, z); if (d < .3 || d > 17) continue; if (inst.thicket.some((t) => Math.hypot(t[0] - x, t[2] - z) < 1.9)) continue; inst.thicket.push([x, 0, z, rnd() * 6.28, rr(2.2, 3.5) + d * .16]); }
   const bush = (x, z, s) => grow('bush', [x, 0, z, rnd() * 6.28, s]), areca = (x, z, s) => (inst.areca ??= []).push([x, 0, z, rnd() * 6.28, s]), heli = (x, z, s) => (inst.heliconia ??= []).push([x, 0, z, rnd() * 6.28, s]), fern = (x, z, s) => (inst.fern ??= []).push([x, 0, z, rnd() * 6.28, s]);
-  for (let x = -27.5; x < 31; x += 1.5) { bush(x + rr(-.5, .5), rr(-11.8, -10), rr(1.1, 1.9)); bush(x + rr(-.5, .5), rr(45.4, 47), rr(1, 1.7)); } for (let z = -10; z < 46; z += 1.5) { bush(rr(-27.6, -26), z, rr(1.1, 1.8)); bush(rr(29, 30.4), z, rr(1.1, 1.8)); }
-  for (const s of [-1, 1]) { areca(s * 4.0, 1.1, 1.05); areca(s * 5.2, .9, 1.2); fern(s * 3.4, 1.9, .55); fern(s * 4.6, 1.9, .6); heli(s * 6.6, 1, 1); bush(s * 7.7, -.6, 1.1); bush(s * 8.6, -2.5, 1.5); areca(s * 7.6, 1.2, 1.1); }
-  for (const [x, z, s] of [[-9.6, 2, 2.1], [-10.6, 4.4, 2.4], [-9.4, .2, 1.8], [-12.2, 3, 2]]) bush(x, z, s); // the big clump beside the house
+  for (let x = -27.5; x < 31; x += 1.5) { if (x < -21 || x > 7) bush(x + rr(-.5, .5), rr(-11.8, -10), rr(1.1, 1.9)); else bush(x + rr(-.5, .5), rr(-31, -29.6), rr(1.1, 1.8)); bush(x + rr(-.5, .5), rr(45.4, 47), rr(1, 1.7)); } for (let z = -29; z < -11; z += 1.5) { bush(rr(-21, -19.8), z, rr(1.1, 1.8)); bush(rr(4.6, 6), z, rr(1.1, 1.8)); } for (let z = -10; z < 46; z += 1.5) { bush(rr(-27.6, -26), z, rr(1.1, 1.8)); bush(rr(29, 30.4), z, rr(1.1, 1.8)); }
+  for (const s of [-1, 1]) { areca(s * 4.0, 1.1, 1.05); areca(s * 5.2, .9, 1.2); fern(s * 3.4, 1.9, .55); fern(s * 4.6, 1.9, .6); if (s < 0) continue; heli(s * 6.6, 1, 1); bush(s * 7.7, -.6, 1.1); bush(s * 8.6, -2.5, 1.5); areca(s * 7.6, 1.2, 1.1); }
+  for (const [x, z, s] of [[-13.9, 1.6, 2.1], [-15.2, 3.4, 2.4], [-14.2, -.6, 1.8], [-16.4, 1, 2], [-13.8, -5.2, 1.7], [-14.6, -7.4, 2], [-13.6, -9.6, 1.6], [13.2, 18, 1.5], [15.2, 24.4, 1.8], [19.6, 17.6, 1.7], [21.6, 23.2, 1.9], [13, 27.6, 1.4], [24.6, 21, 2]]) bush(x, z, s); // the big clump beside the house
   for (const [x, z] of [[-13.1, 24.4], [-15, 25], [-17.4, 24.6], [-20, 25.2], [-23, 24.6], [-14.6, 3.6], [-18, 3.4], [-21.6, 3.8]]) { areca(x, z, rr(.9, 1.3)); fern(x + .9, z + .5, rr(.5, .7)); bush(x + rr(-.8, .8), z - .8, rr(.6, .9)); }
   for (const [x, z] of [[8.6, -1], [11.2, -1.2], [14, -1.1], [17, -1.2], [20, -.6], [20.2, 3], [20.1, 7], [20.3, 10.4], [18, 12.2], [15.4, 12.3]]) { areca(x, z, rr(.8, 1.15)); fern(x + .6, z + .5, rr(.5, .7)); }
   for (const [x, z] of [[16, 44], [19, 44.4], [22, 44], [13, 45.6], [10.8, 29.6], [8.6, 41.5], [8, 44]]) { areca(x, z, rr(.9, 1.3)); heli(x + .9, z + .4, rr(.8, 1.1)); fern(x - .7, z + .6, rr(.5, .7)); }
   for (const [x, z] of [[-10, 34], [-6, 37], [-2, 39], [2, 40], [-14, 32], [-18, 30], [5, 38]]) { areca(x, z, rr(1, 1.4)); bush(x + 1.2, z + .8, rr(1.1, 1.8)); bush(x - 1.1, z + 1.4, rr(1, 1.6)); fern(x + .3, z - .9, rr(.6, .8)); }
+  for (const [x, z, q] of [[-11.9, -.8, .95], [-12.3, -4, 1.1], [-12.1, -7.6, 1], [-11.8, -10.8, 1.1], [-7.4, -10.2, .9], [-4.4, -10.4, 1], [-1, -10.2, 1.1], [2.4, -10.6, 1], [-4.6, -25.4, 1.1], [.4, -25.8, 1.2], [2.4, -21.6, 1.1], [2.2, -17.8, 1], [12.4, 19.6, 1.2], [17.2, 21.2, 1.3], [20.4, 28.4, 1.2], [16.4, 16.6, 1.1]]) { areca(x, z, q); fern(x + .5, z - .8, rr(.5, .7)); if (rnd() < .6) heli(x - .4, z + .9, rr(.7, .95)); }
   heli(-4.4, 24.2, 1.25); heli(-4.9, 23.2, 1.05); fern(-4.2, 25, .6);
 
   veg.jali = jaliGeo(); veg.palm0 = crown(24, 58, 11); veg.palm1 = crown(20, 58, 23); veg.trunk = trunk(); veg.areca = areca_(); veg.fern = fernGeo(); veg.heliconia = heliconia(); veg.tree0 = tree(31); veg.tree1 = tree(57); veg.bush = bushGeo(); veg.sprig = sprig(); veg.tuft = tuft();
-  const tufts = [], spots = [[0, 10, 8, 4300], [-2.2, 21.5, 6.2, 5600], [6, 19.4, 4.4, 2500], [-6.5, 8.5, 5, 1700], [6, 27, 4.6, 2000], [-9, 18.5, 4.5, 1500], [7.6, 10.4, 3, 900], [3.6, 25.4, 3.6, 1700]], groups = [];
+  const tufts = [], spots = [[0, 10, 8, 4300], [-2.2, 21.5, 6.2, 5600], [6, 19.4, 4.4, 2500], [-6.5, 8.5, 5, 1700], [6, 27, 4.6, 2000], [-9, 18.5, 4.5, 1500], [7.6, 10.4, 3, 900], [3.6, 25.4, 3.6, 1700], [-12, -4, 3.4, 1200], [-6.4, -11.4, 2.6, 1000], [-3.2, -15.2, 3.6, 1700], [9.6, 9.4, 2.6, 900], [-12.4, 6.6, 3.2, 1000], [-7.4, -1.4, 1.5, 500], [-7.4, -5, 1.5, 500], [-7.3, -8.6, 1.6, 500]], groups = [];
   for (const [cx, cz, R, n] of spots) { const from = tufts.length; for (let i = 0; i < n * 3 && tufts.length < from + n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * R, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (free(x, z, .02)) tufts.push([x, 0, z, rnd() * 6.283, rr(.7, 1.3) * (r > R * .7 ? 1 - (r / R - .7) * 2 : 1)]); } groups.push([cx, cz, R, from, tufts.length - from]); }
   inst.tuft = tufts;
   for (const k in inst) if (!['palm', 'tree', 'jali', 'tuft', 'sprig', 'thicket'].includes(k)) inst[k] = inst[k].filter((p) => p[1] > .01 || free(p[0], p[2], -.2));

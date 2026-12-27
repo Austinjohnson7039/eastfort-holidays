@@ -1,4 +1,4 @@
-import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import cfg from '../site.config.js'; import { createApp } from './server.mjs'; import { add, today } from '../src/dates.js';
 let srv, base, dir; const pw = 'test-only-password', T = today(), d = (n) => add(T, n);
 before(async () => { dir = mkdtempSync(join(tmpdir(), 'ef-')); srv = createApp({ dataDir: dir, password: pw, proxy: true }); await new Promise((r) => srv.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${srv.address().port}`; });
@@ -18,3 +18,9 @@ test('admin needs the password; cancelling frees the night; restoring rechecks i
   assert.equal((await call('POST', '/api/admin/block', { stay: 'dorm', start: d(60), end: d(90) }, h)).s, 201); assert.equal((await dorm(70, 71)).s, 409); assert.equal((await call('POST', '/api/admin/logout', {}, h)).s, 200); assert.equal((await call('GET', '/api/admin/bookings', null, h)).s, 401);
 });
 test('one visitor cannot flood the form, and files outside the site are unreachable', async () => { const h = { 'x-forwarded-for': '9.9.9.9' }; let last; for (let i = 0; i < 13; i++) last = await call('POST', '/api/bookings', { stay: 'dorm' }, h); assert.equal(last.s, 429); for (const p of ['/..%2fpackage.json', '/%2e%2e/data/bookings.db', '/..%5cpackage.json']) assert.equal((await fetch(base + p)).status, 404); });
+test('a film can be fetched in pieces, as phones do', async () => {
+  const w = mkdtempSync(join(tmpdir(), 'ef-')), app = createApp({ dataDir: w, dist: w, password: pw }); mkdirSync(join(w, 'video')); writeFileSync(join(w, 'video', 'a.mp4'), Buffer.from('0123456789')); await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  const get = async (range) => { const r = await fetch(`http://127.0.0.1:${app.address().port}/video/a.mp4`, { headers: range ? { range } : {} }); return [r.status, r.headers.get('content-range'), await r.text(), r.headers.get('content-type')]; };
+  try { assert.deepEqual(await get(), [200, null, '0123456789', 'video/mp4']); assert.deepEqual((await get('bytes=0-1')).slice(0, 3), [206, 'bytes 0-1/10', '01']); assert.deepEqual((await get('bytes=7-')).slice(0, 3), [206, 'bytes 7-9/10', '789']); assert.deepEqual((await get('bytes=-4')).slice(0, 3), [206, 'bytes 6-9/10', '6789']); assert.deepEqual((await get('bytes=4-99')).slice(0, 3), [206, 'bytes 4-9/10', '456789']); assert.equal((await get('bytes=10-')).at(0), 416); }
+  finally { await new Promise((r) => { app.close(r); app.closeAllConnections(); }); rmSync(w, { recursive: true, force: true }); }
+});

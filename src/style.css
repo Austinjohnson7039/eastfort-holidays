@@ -112,6 +112,17 @@ header .btn{min-height:44px;padding:.55em 1.4em}
 .photos .e img{position:absolute;inset:0;object-position:50% 30%}
 .photos .b img{object-position:50% 72%}
 .photos .d img{object-position:50% 34%}
+.near{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(36px,8vw,130px);align-items:center}
+.near h3{font-size:clamp(1.6rem,2.4vw,2.2rem);margin-top:clamp(28px,4vw,56px)}
+.near p{max-width:30rem;margin-top:12px;font-size:1.1875rem;color:#33503f}
+.near .btn{display:inline-grid;place-items:center;text-decoration:none;margin-top:28px}
+.near figure{margin:0;position:relative;height:min(84svh,760px);aspect-ratio:478/850;border-radius:18px;overflow:hidden;background:#b9cba6}
+.near video{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer}
+.near figure button{appearance:none;border:0;cursor:pointer;position:absolute;right:14px;bottom:14px;width:48px;height:48px;border-radius:50%;background:rgba(12,31,22,.78);color:var(--cream);display:grid;place-items:center}
+.near figure button:hover{background:var(--deep)}
+.near figure svg{width:24px;height:24px;fill:currentColor}
+.near .s,.near .on .p{display:none}
+.near .on .s{display:inline}
 #book{display:flex;flex-wrap:wrap;gap:28px 60px;align-items:center;justify-content:space-between;padding-block:clamp(52px,6vw,92px)}
 #book div:last-child{display:flex;flex-wrap:wrap;gap:12px}
 #call{margin-top:12px;font-size:1.1875rem}
@@ -197,6 +208,10 @@ address a{color:var(--cream)}
   header nav{display:none}
   .card,.card.wide{grid-column:span 3}
   .card.wide img{aspect-ratio:4/3}
+  .card:last-child:nth-child(odd){grid-column:1/-1}
+  .card:last-child:nth-child(odd) img{aspect-ratio:16/9}
+  .near{grid-template-columns:minmax(0,1fr)}
+  .near figure{height:auto;width:min(100%,26rem)}
   .photos .a,.photos .b,.photos .c,.photos .d,.photos .e,.photos .f{grid-column:1/-1;grid-row:auto;aspect-ratio:4/3}
   .photos .a{aspect-ratio:1}
   .photos .e{aspect-ratio:4/5}
