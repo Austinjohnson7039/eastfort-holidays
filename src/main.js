@@ -2,7 +2,7 @@ import cfg from '../site.config.js';
 import { STOPS, ease } from './path.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], base = import.meta.env.BASE_URL;
-const NAMES = ['Arrival', 'Garden', 'Rooms', 'Campfire', 'Kitchen', 'Main gate', 'Party hall', 'Wings wall', 'Pool'], END = STOPS.length - 1;
+const NAMES = ['Arrival', 'Garden', 'Rooms', 'Campfire', 'Kitchen', 'Party hall', 'Wings wall', 'Pool'], END = STOPS.length - 1;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)'), walk = $('#walk'), canvas = $('#view'), stage = $('#stage'), root = document.documentElement;
 
 /* page content driven by data */
