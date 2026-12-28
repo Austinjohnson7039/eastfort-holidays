@@ -4,7 +4,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { gzipSync } from 'node:zlib'; import os from 'node:os';
 import { buildScene, SUN, POOL, FALL, FIRE, GROUND, rnd } from './build.mjs';
-const GW = 560, GH = 518, PI = Math.PI, SKIP = new Set(['glass', 'glow']), THIN = new Set(['fabric', 'win', 'mural', 'wings', 'chef', 'tiles']);
+const GW = 588, GH = 518, PI = Math.PI, SKIP = new Set(['glass', 'glow']), THIN = new Set(['fabric', 'win', 'mural', 'wings', 'chef', 'tiles']);
 const S = buildScene(), names = Object.keys(S.bags), plants = Object.keys(S.inst).filter((k) => k !== 'tuft');
 const toLin = (c) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
 // sample list: [pos, normal] for vertices, ground texels, plants
@@ -49,7 +49,7 @@ if (isMainThread) {
   // occluders
   const pos = [], idx = [], src = [], alb = []; const addTri = (p, id, s, a) => { const b = pos.length / 3; for (const v of p) pos.push(v); for (const v of id) idx.push(b + v); for (let i = 0; i < p.length / 3; i++) { src.push(s < 0 ? -1 : s + i); alb.push(...a(i)); } };
   for (const n of names) if (!SKIP.has(n)) { const b = S.bags[n], av = S.AVG[n] || [1, 1, 1], th = THIN.has(n); addTri(b.pos, b.idx, off[n], (i) => [av[0] * toLin(b.tint[i * 3]), av[1] * toLin(b.tint[i * 3 + 1]), av[2] * toLin(b.tint[i * 3 + 2]), th ? 1 : 0]); }
-  const { x0, x1, z0, z1 } = POOL, gq = (a, b, c, d) => addTri([a, 0, c, b, 0, c, b, 0, d, a, 0, d], [0, 2, 1, 0, 3, 2], -1, () => [.075, .13, .03, 1]); gq(-60, x0, -60, 100); gq(x1, 80, -60, 100); gq(x0, x1, -60, z0); gq(x0, x1, z1, 100);
+  const [x0, x1, z0, z1] = POOL.rect, gq = (a, b, c, d) => addTri([a, 0, c, b, 0, c, b, 0, d, a, 0, d], [0, 2, 1, 0, 3, 2], -1, () => [.075, .13, .03, 1]); gq(-60, x0, -60, 100); gq(x1, 80, -60, 100); gq(x0, x1, -60, z0); gq(x0, x1, z1, 100);
   { const j = S.veg.jali; for (const p of S.inst.jali) { const c = Math.cos(p[3]), s = Math.sin(p[3]), a = new Array(j.pos.length); for (let i = 0; i < j.pos.length; i += 3) { a[i] = p[0] + j.pos[i] * c + j.pos[i + 2] * s; a[i + 1] = p[1] + j.pos[i + 1]; a[i + 2] = p[2] - j.pos[i] * s + j.pos[i + 2] * c; } addTri(a, j.idx, -1, () => [.34, .06, .03, 1]); } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); const bvh = new MeshBVH(geo, { maxLeafTris: 6 }), I = geo.index.array;
   const ray = new THREE.Ray(), D = ray.direction, O = ray.origin, ES = [3.7, 3.0, 2.15], ga = 2.399963;
