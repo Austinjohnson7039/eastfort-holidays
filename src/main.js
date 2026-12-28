@@ -2,7 +2,7 @@ import cfg from '../site.config.js';
 import { STOPS, ease } from './path.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], base = import.meta.env.BASE_URL;
-const NAMES = ['Arrival', 'Garden', 'Rooms', 'Campfire', 'Kitchen', 'Party hall', 'Wings wall', 'Pool'], END = STOPS.length - 1;
+const NAMES = ['Arrival', 'Garden', 'Rooms', 'Campfire', 'Kitchen', 'Main gate', 'Party hall', 'Wings wall', 'Pool'], END = STOPS.length - 1;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)'), walk = $('#walk'), canvas = $('#view'), stage = $('#stage'), root = document.documentElement;
 
 /* page content driven by data */
@@ -10,8 +10,8 @@ const cards = [ // picture, place on the walk, heading, text, size, what to book
   ['garden', 'rooms', 'Garden view rooms', 'In the main house, looking out at the lawn and the coconut palms.', 'wide', 'garden', 'Book a garden room'],
   ['dorm', 'rooms', 'Dorm room for nine', 'Nine beds in one room on the top floor, for groups who want to stay together.', 'wide', 'dorm', 'Book the dorm'],
   ['hall', 'hall', 'Party hall', 'For birthdays, weddings, reunions and company events.', '', 'hall', 'Ask for a date'],
-  ['wings', 'wings', 'Wings wall', 'A painted pair of wings beside the hall entrance, facing the pool, at just the right height for a photo.', ''],
-  ['pool', 'pool', 'Pool', 'Just outside the party hall entrance, with a stone waterfall wall that lights up after dark.', ''],
+  ['wings', 'wings', 'Wings wall', 'A painted pair of wings on the hall wall facing the pool, at just the right height for a photo.', ''],
+  ['pool', 'pool', 'Pool', 'Right beside the party hall, with a stone waterfall wall that lights up after dark.', ''],
   ['campfire', 'campfire', 'Campfire', 'Log seats around a stone fire ring, under string lights.', ''],
   ['kitchen', 'kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', ''],
   ['lawn', 'garden', 'Garden and gazebo', 'Swing seats, a gazebo and a hand-painted wall, all under the trees.', ''],

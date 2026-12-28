@@ -4,7 +4,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { gzipSync } from 'node:zlib'; import os from 'node:os';
 import { buildScene, SUN, POOL, FALL, FIRE, GROUND, rnd } from './build.mjs';
-const GW = 588, GH = 518, PI = Math.PI, SKIP = new Set(['glass', 'glow']), THIN = new Set(['fabric', 'win', 'mural', 'wings', 'chef', 'tiles']);
+const GW = 602, GH = 518, PI = Math.PI, SKIP = new Set(['glass', 'glow']), THIN = new Set(['fabric', 'win', 'mural', 'wings', 'chef', 'tiles']);
 const S = buildScene(), names = Object.keys(S.bags), plants = Object.keys(S.inst).filter((k) => k !== 'tuft');
 const toLin = (c) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
 // sample list: [pos, normal] for vertices, ground texels, plants

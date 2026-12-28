@@ -15,12 +15,13 @@ const srgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255
 // house does. It is modelled in its own frame, measured from the night photo: z runs along its length with the ladder on the short
 // near end (+z) and the children's end at -z, the waterfall wall on the long side at -x. `at` and the quarter turn place it in the
 // grounds: ladder end to the left, children's end by the hall, waterfall at the back.
-export const POOL = { at: [-34.3, -1.45], x0: -3.05, x1: 3.05, z0: -5.7, z1: 5.7, depth: 1.35, y: -0.1, kids: -2.75, ladder: -.27, lamps: [-1.5, 1.3, 4.1] };
+export const POOL = { at: [-36.3, -1.45], x0: -3.05, x1: 3.05, z0: -5.7, z1: 5.7, depth: 1.35, y: -0.1, kids: -2.75, ladder: -.27, lamps: [-1.5, 1.3, 4.1] };
 POOL.rect = [POOL.at[0] - POOL.z1, POOL.at[0] - POOL.z0, POOL.at[1] + POOL.x0, POOL.at[1] + POOL.x1]; // in the grounds: x0, x1, z0, z1
 export const FALL = { x: -3.35, z: .3, w: 1.05, y: 1.31 };
 export const FIRE = { x: 14.4, y: .2, z: 5.4 };
-export const HALL = { x0: -24.4, x1: -12, z0: -12.2, z1: 4.2 }; // entrance on the left, towards the pool; the stage backs onto the house
-export const GROUND = { x0: -50, x1: 34, z0: -24, z1: 50 };
+export const HALL = { x0: -27.4, x1: -11, z0: -8.2, z1: 4.2 }; // entrance faces the garden like the house, solid wall towards the pool, stage at the back
+export const GATE = { x: -10.2, z: 45.9 }; // main gate; an open road runs from it to the walks of the house and the hall
+export const GROUND = { x0: -52, x1: 34, z0: -24, z1: 50 };
 export const SUN = V(-0.6, 0.47, 0.66).normalize();
 
 // average linear albedo of textured materials, used for bounced light
@@ -135,9 +136,13 @@ export function buildScene() {
   /* ───────── paths ───────── */
   const kerb = (x, z, w, d) => box('plaster', x, .03, z, w, .1, d, { tint: '#8f8b80', seg: .8 });
   const paver = (x0, x1, z0, z1) => { box('pavers', (x0 + x1) / 2, .02, (z0 + z1) / 2, x1 - x0, .06, z1 - z0, { uv: 1.6, uv0: 0, seg: .4 }); mask(x0 - .15, x1 + .15, z0 - .1, z1 + .1); };
-  // from the front steps to a crossing path: right to the campfire, left along the front of the hall to the forecourt between its entrance and the pool, and on to the pool's own way in, which faces the garden like the front door
-  const PW = 1.1, CZ0 = 13.2, CZ1 = 15.1; paver(-PW, PW, 3.2, CZ0); paver(-10.85, 10.6, CZ0, CZ1); for (const s of [-1, 1]) kerb(s * (PW + .06), (3.4 + CZ0) / 2, .12, CZ0 - 3.4); kerb((-9 - PW) / 2, CZ0 - .06, 9 - PW, .12); kerb((PW + 10.6) / 2, CZ0 - .06, 10.6 - PW, .12); kerb(-.125, CZ1 + .06, 21.45, .12);
-  paver(-10.85, -9, 5.9, CZ0); paver(-34.2, -10.85, 5.9, 7.7); paver(-34.2, -32.2, 4.2, 5.9); paver(-27.6, -24.85, -9.2, 5.9); kerb(-8.94, 9.5, .12, 7.4); kerb(-10.91, 10.45, .12, 5.5); kerb(-22.6, 7.76, 23.4, .12); kerb(-16.9, 5.84, 15.9, .12); kerb(-34.26, 5.98, .12, 3.6); kerb(-32.14, 5.02, .12, 1.7); kerb(-29.9, 5.84, 4.5, .12); kerb(-27.66, 5.02, .12, 1.7); kerb(-27.66, -7.8, .12, 2.9); kerb(-26.2, -9.26, 2.9, .12);
+  // two straight walks from a crossing path, one to the front steps of the house and one to the steps of the hall; right to the campfire
+  const PW = 1.1, CZ0 = 13.2, CZ1 = 15.1, HX = (HALL.x0 + HALL.x1) / 2, HL = HX - PW, HR = HX + PW, run = (x0, x1, z) => kerb((x0 + x1) / 2, z, x1 - x0, .12), side = (x, z0, z1) => kerb(x, (z0 + z1) / 2, .12, z1 - z0);
+  paver(-PW, PW, 3.2, CZ0); paver(HL, 10.6, CZ0, CZ1); for (const s of [-1, 1]) side(s * (PW + .06), 3.4, CZ0); run(HR, -PW, CZ0 - .06); run(PW, 10.6, CZ0 - .06); run(HL, 10.6, CZ1 + .06);
+  paver(HL, HR, 7.7, CZ0); side(HL - .06, 7.7, CZ1); side(HR + .06, 7.7, CZ0);
+  // along the front of the hall to the pool's own way in, and a walk between the pool and the wings
+  const PX = POOL.at[0] + .1, WX = HALL.x0 - .45, DX = POOL.at[0] + 6.7; paver(PX, HX + 3.4, 5.9, 7.7); paver(HX - 3.4, HX + 3.4, 5, 5.9); paver(PX, PX + 2, 4.2, 5.9); paver(DX, WX, -8.6, 5.9);
+  run(PX, HL, 7.76); run(HR, HX + 3.4, 7.76); side(HX + 3.46, 5.2, 7.7); run(WX, HX - 3.4, 5.84); side(PX - .06, 4.2, 7.7); side(PX + 2.06, 4.2, 5.9); run(PX + 2, DX, 5.84); side(DX - .06, 4.2, 5.9); side(DX - .06, -8.6, -6.4); run(DX, WX, -8.66);
   box('pavers', 0, .015, 2.6, 13.5, .06, 1.6, { uv: 1.6, uv0: 0, seg: .4 }); mask(-6.9, 6.9, 0, 3.4);
   const slabs = (pts) => pts.forEach(([x, z, w = 1.05, d = .8, ry = 0]) => { soft('plaster', x, .03, z, w, .07, d, .015, { tint: '#b9b3a4', q: 1, ry: ry + (rnd() - .5) * .08, jitter: .16, uv: 1.4 }); mask(x - w / 2, x + w / 2, z - d / 2, z + d / 2); });
   slabs(Array.from({ length: 9 }, (_, i) => [6.9 + i * .28, 24.6 + i * 1.22, 1.15, .8, -.2])); slabs(Array.from({ length: 4 }, (_, i) => [7.2 + i * .85, 12.4 - i * .72, .8, .9, .7]));
@@ -266,14 +271,13 @@ export function buildScene() {
     for (const z of [z1 - 1.6, z1 - 3.9]) at(T(x1 + 1.45, .07, z, -Math.PI / 2), () => { for (const s of [-.3, .3]) { box('wood', s, .27, 0, .05, .06, 1.9, { grain: 'z', tint: '#c79c6c' }); for (const q of [-.8, .75]) box('wood', s, .13, q, .05, .26, .05, { tint: '#c79c6c' }); } soft('fabric', 0, .35, .28, .62, .09, 1.3, .04, { tint: '#f4efe2', q: 2 }); soft('fabric', 0, .57, -.62, .62, .09, .72, .04, { tint: '#f4efe2', q: 2, rx: .72 }); });
   });
 
-  /* ───────── painted wings on the hall's left wall, beside the entrance and facing the pool, lit from above ───────── */
+  /* ───────── painted wings on the hall's left wall, facing the pool, lit from above ───────── */
   {
-    const F = HALL.x0 - .04, X = F - .03, z = 2.07, y = 2.03, w = 3.9, h = w * 879 / 1400; put('wings', new THREE.PlaneGeometry(w, h, 24, 16), T(X - .03, y, z, -Math.PI / 2), { keepUV: true });
+    const F = HALL.x0 - .345, X = F - .02, z = .4, y = 1.95, w = 4, h = w * 879 / 1400; put('wings', new THREE.PlaneGeometry(w, h, 24, 16), T(X - .03, y, z, -Math.PI / 2), { keepUV: true });
     for (const s of [-1, 1]) { box('paint', X - .02, y + s * (h / 2 + .03), z, .07, .06, w + .12, { tint: '#15161a', seg: .5 }); box('paint', X - .02, y, z + s * (w / 2 + .03), .07, h, .06, { tint: '#15161a', seg: .5 }); }
-    for (const q of [-1.3, 0, 1.3]) { rod('metal', V(X, y + h / 2 + .24, z + q), V(X - .62, y + h / 2 + .32, z + q), .014, { tint: '#23352b' }); cyl('metal', X - .62, y + h / 2 + .29, z + q, .075, .03, .1, { tint: '#23352b', n: 12 }); cyl('glow', X - .62, y + h / 2 + .235, z + q, .055, .055, .012, { tint: '#fff0d8', n: 12 }); lamp(X - .72, y + h / 2 + .16, z + q, 1.15, '#fff0dc', { r: .1, halo: .16 }); }
-    lamp(X - 1.5, .3, z, 1.5, '#ffe9d0', { r: .2, halo: 0 });
-    // the back of the stage wall, seen from the house: cream, with two lanterns
-    const E = HALL.x1 + .06; box('plaster', HALL.x1 + .03, 2.06, (HALL.z0 + HALL.z1) / 2, .06, 3.4, HALL.z1 - HALL.z0 - .3, { tint: '#f4efe3', seg: .2 }); for (const q of [1.2, -4, -9.2]) { rod('metal', V(E, 2.72, q), V(E + .3, 2.72, q), .014, { tint: '#23352b' }); lantern(E + .28, 2.7, q, { drop: .04, i: 2.2 }); }
+    for (const q of [-1.3, 0, 1.3]) { rod('metal', V(X, y + h / 2 + .13, z + q), V(X - .6, y + h / 2 + .19, z + q), .014, { tint: '#23352b' }); cyl('metal', X - .6, y + h / 2 + .16, z + q, .075, .03, .1, { tint: '#23352b', n: 12 }); cyl('glow', X - .6, y + h / 2 + .105, z + q, .055, .055, .012, { tint: '#fff0d8', n: 12 }); lamp(X - .7, y + h / 2 + .03, z + q, 1.15, '#fff0dc', { r: .1, halo: .16 }); }
+    lamp(X - 1.5, .3, z, 1.5, '#ffe9d0', { r: .2, halo: 0 }); for (const s of [-1, 1]) { pot(X - .46, .05, z + s * 2.6, .26, .48, '#e7dfcd'); grow('areca', [X - .46, .45, z + s * 2.6, rnd() * 6, .5]); }
+    for (const q of [-3.4, -6.4]) { rod('metal', V(F, 2.72, q), V(F - .3, 2.72, q), .014, { tint: '#23352b' }); lantern(F - .28, 2.7, q, { drop: .04, i: 2.2 }); }
   }
 
   /* ───────── campfire on the terrace beside the house ───────── */
@@ -324,8 +328,8 @@ export function buildScene() {
   });
 
   /* ───────── party hall ───────── */
-  at(T(HALL.x0 - 14, 0, HALL.z0 - 3.8), () => at(I4, () => {
-    const x0 = 14, x1 = 26.4, z0 = 3.8, z1 = 20.2, zc = 12, fl = .36, ey = 3.7, ry = 7.3, WD = '#9a6a3e'; mask(12.4, x1 + 1, z0 - .8, z1 + .8);
+  at(T(HALL.x0 - 3.8, 0, HALL.z1 + 14, Math.PI / 2), () => at(I4, () => { // modelled with its entrance at x0, looking along -x
+    const x0 = 14, x1 = 26.4, z0 = 3.8, z1 = 20.2, zc = 12, fl = .36, ey = 3.7, ry = 7.3, WD = '#9a6a3e'; mask(13.4, x1 + 1, z0 - .8, z1 + .8); mask(12.4, 13.6, 8.5, 15.5);
     box('plaster', (x0 + x1) / 2, .15, zc, x1 - x0 + .8, .34, z1 - z0 + .8, { tint: '#cbc2ae', seg: .7 }); for (let i = 0; i < 2; i++) box('plaster', x0 - .55 - i * .36, .13 - i * .1, zc, .5, .2, 6.6, { tint: '#d9d0bd', seg: .5 }); box('floor', (x0 + x1) / 2, fl, zc, x1 - x0 + .5, .05, z1 - z0 + .5, { seg: .4, uv: 1.8, tint: '#ffffff', grain: 'x' });
     const trussZ = (x, big) => { for (const z of [z0, z1]) { box('wood', x, (ey + fl) / 2, z, .24, ey - fl, .24, { grain: 'y', tint: WD, seg: .6 }); box('plaster', x, fl + .25, z, .4, .5, .4, { tint: '#e7dfcd' }); } const P = V(x, ry - .2, zc), a = V(x, ey - .06, z0 - .1), b = V(x, ey - .06, z1 + .1); beam('wood', a, P, .16, .24, { tint: WD }); beam('wood', b, P, .16, .24, { tint: WD }); beam('wood', V(x, ey + .1, z0), V(x, ey + .1, z1), .16, .24, { tint: WD }); beam('wood', V(x, ey + .15, zc - .001), P, .14, .14, { tint: WD }); for (const s of [-1, 1]) { beam('wood', V(x, ey + .15, zc), V(x, (ey + ry) / 2 + .05, zc + s * 4.1), .1, .12, { tint: WD }); beam('wood', V(x, ey + .15, zc + s * 4.1), V(x, (ey + ry) / 2 + .02, zc + s * 4.1), .1, .1, { tint: WD }); } };
     for (const x of [14.1, 18.1, 22.1, 26.2]) trussZ(x); for (const z of [8.1, 15.9]) { box('wood', 14.1, (ey + fl) / 2, z, .24, ey - fl, .24, { grain: 'y', tint: WD, seg: .6 }); box('plaster', 14.1, fl + .25, z, .4, .5, .4, { tint: '#e7dfcd' }); }
@@ -345,48 +349,68 @@ export function buildScene() {
         for (let i = 0; i < 3; i++) { const a = i * 2.09 + .5; cyl('glass', Math.cos(a) * .24, .04, Math.sin(a) * .24, .035, .038, .08, { open: true, n: 9 }); cyl('glow', Math.cos(a) * .24, .045, Math.sin(a) * .24, .012, .006, .035, { tint: '#ffc36e', n: 5 }); } lamp(0, .34, 0, .75, '#ffb161', { r: .15, halo: .28 }); });
       for (let i = 0; i < 6; i++) { const a = i * 1.0472 + .52; chair(x + Math.cos(a) * 1.22, z + Math.sin(a) * 1.22, -a - Math.PI / 2, { y: fl + .025, tint: '#c79c6c', cushion: '#fbf7ee', mat: 'wood' }); }
     }
-    // the wall that carries the wings, in the bay nearest the garden
-    wall('plaster', 'z', 14.1, 15.98, z1 - .1, fl, ey + .05, .16, [], { tint: '#f4efe3' });
+    // solid wall towards the pool; the wings hang on its outer face
+    wall('plaster', 'x', z0 - .2, x0 - .1, x1 + .1, fl, ey, .2, [], { tint: '#f4efe3' }); box('plaster', (x0 + x1) / 2, 2.03, z0 - .32, x1 - x0 + .24, 3.34, .05, { tint: '#f4efe3', seg: .2 });
     // drapes, festoons and woven pendants
-    for (const [z, s] of [[z0 + .15, 1], [8.0, -1], [8.2, 1], [15.8, -1]]) at(T(14.1, 0, z, -Math.PI / 2), () => curtain('fabric', s > 0 ? 0 : -1.05, s > 0 ? 1.05 : 0, fl + .05, ey - .05, 0, { tint: '#fffaf0', amp: .05, folds: 7, ny: 12, tie: -s }));
+    for (const [z, s] of [[z0 + .15, 1], [8.0, -1], [8.2, 1], [15.8, -1], [16, 1], [z1 - .15, -1]]) at(T(14.1, 0, z, -Math.PI / 2), () => curtain('fabric', s > 0 ? 0 : -1.05, s > 0 ? 1.05 : 0, fl + .05, ey - .05, 0, { tint: '#fffaf0', amp: .05, folds: 7, ny: 12, tie: -s }));
     for (let i = 0; i < 4; i++) { const x = 15.6 + i * 2.7; festoon(V(x, ey + .35, z0 + .3), V(x, ry - .55, zc), .5, 13, { odd: i % 2, i: .95 }); festoon(V(x, ey + .35, z1 - .3), V(x, ry - .55, zc), .5, 13, { odd: i % 2, i: .95 }); }
     for (const [x, z] of [[16.6, 9.2], [16.6, 14.8], [20.4, 9.2], [20.4, 14.8], [18.5, 12]]) { const y = z === 12 ? 4.6 : 3.75, s = z === 12 ? 1.5 : 1; lathe('fabric', [[.05, .34], [.2, .3], [.36, .16], [.4, 0]].map((p) => [p[0] * s, p[1] * s]), x, y, z, { tint: '#d2ab6c', n: 22 }); ball('glow', x, y + .1, z, .08 * s, { tint: '#ffe0b0' }); rod('paint', V(x, y + .34 * s, z), V(x, 5.6, z), .008, { tint: '#222222' }); lamp(x, y - .05, z, 5.5 * s, '#ffbd78', { r: .2, halo: .6 }); }
-    for (const z of [8.1, 15.9]) { pot(12.95, 0, z + (z < 12 ? .1 : -.2), .34, .62, '#e7dfcd'); grow('areca', [12.95, .5, z + (z < 12 ? .1 : -.2), rnd() * 6, .62]); rod('metal', V(13.98, 2.92, z), V(13.6, 2.92, z), .014, { tint: '#23352b' }); lantern(13.62, 2.9, z, { drop: .04, i: 2 }); }
+    for (const z of [8.1, 15.9]) { pot(12.95, 0, z + (z < 12 ? .1 : -.1), .34, .62, '#e7dfcd'); grow('areca', [12.95, .5, z + (z < 12 ? .1 : -.1), rnd() * 6, .62]); rod('metal', V(13.98, 2.92, z), V(13.6, 2.92, z), .014, { tint: '#23352b' }); lantern(13.62, 2.9, z, { drop: .04, i: 2 }); }
   }));
 
   /* lawn tables from the front photo */
   for (const [x, z] of [[-4, 8.4], [-6.9, 10.6], [-7.2, 6.4], [4.1, 8.6], [6.6, 10.4]]) { clothTable(x, z, .85, '#ecc75f'); mask(x - .9, x + .9, z - .9, z + .9); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .4 + x; chair(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, -a - Math.PI / 2 + (rnd() - .5) * .25, { tint: '#fbfaf5', cushion: '#f3ead3' }); } at(T(x, .755, z), () => { pot(0, 0, 0, .07, .14, '#f3efe6'); lamp(0, .3, 0, .8, '#ffb161', { r: .12, halo: .3 }); cyl('glow', .18, .05, .1, .02, .012, .06, { tint: '#ffc36e', n: 6 }); }); grow('fern', [x, .86, z, rnd() * 6, .24]); }
   // path lights
   const post = (x, z) => { cyl('metal', x, .22, z, .04, .04, .44, { tint: '#23352b', n: 8 }); cyl('glow', x, .4, z, .043, .043, .06, { tint: '#ffd49a', n: 8 }); lamp(x, .46, z, .95, '#ffb870', { r: .08, halo: .22 }); };
-  for (const z of [5, 8.6, 12.2]) for (const s of [-1, 1]) post(s * 1.5, z); for (const x of [-8, -5, -2, 5.4, 8.4]) post(x, x % 2 ? 12.8 : 15.5); for (const x of [-9.5, -6.5, -3.5, 6.9]) post(x, 15.5); post(-8.6, 10.6); post(-11.25, 9.4); for (const x of [-14, -18, -22, -26, -30, -34]) post(x, 8.1); post(-27.95, -7.6);
+  for (const z of [5, 8.6, 12.2]) for (const s of [-1, 1]) post(s * 1.5, z); for (const x of [-8, -5, -2, 5.4, 8.4]) post(x, x % 2 ? 12.8 : 15.5); for (const x of [-18, -15, -12, -9.5, -6.5, -3.5, 6.9]) post(x, 15.5); for (const x of [-11, -14]) post(x, 12.8); for (const z of [9.4, 12.2]) for (const s of [-1, 1]) post(HX + s * 1.5, z); for (const x of [-23, -26.4, -30, -33.4]) post(x, 8.1); post(DX - .3, -7.8);
+  /* ───────── main gate and the open road up to the entrances ───────── */
+  {
+    const { x: RX, z: GZ } = GATE, RW = 2.2, C = '#a8a297'; const slab = (x0, x1, z0, z1) => { mask(x0 - .15, x1 + .15, z0 - .1, z1 + .1); const nx = Math.max(1, Math.round((x1 - x0) / 2.3)), nz = Math.max(1, Math.round((z1 - z0) / 3)), w = (x1 - x0) / nx, d = (z1 - z0) / nz; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) box('plaster', x0 + w * (i + .5), .015, z0 + d * (j + .5), w - .03, .06, d - .03, { tint: C, jitter: .07, seg: .55, uv: 1.9 }); box('plaster', (x0 + x1) / 2, -.005, (z0 + z1) / 2, x1 - x0, .05, z1 - z0, { tint: '#6f6a60', seg: 1.2 }); };
+    const AX = RX + 5.4, AZ = 18.8; slab(HL, AX, CZ1 + .12, AZ); slab(RX - RW, RX + RW, AZ, 63); // the road, opening out in front of the two walks
+    run(HL, RX - RW, AZ + .06); run(RX + RW, AX, AZ + .06); side(HL - .06, CZ1, AZ + .1); side(AX + .06, CZ1 + .1, AZ + .1); for (const s of [-1, 1]) side(RX + s * (RW + .06), AZ, 62);
+    for (const z of [22.4, 27.6, 32.8, 38, 43]) for (const s of [-1, 1]) post(RX + s * (RW + .42), z); post(HL - .4, AZ + .3); post(AX + .4, AZ + .3);
+    // stone pillars with lanterns, a low wall to each side, and the resort's own painted sign
+    at(T(RX, 0, GZ), () => {
+      mask(-6.7, 6.7, -.6, .6); for (const s of [-1, 1]) {
+        const px = s * 2.72; box('dash', px, 1.2, 0, .76, 2.4, .76, { uv: 2.9, uv0: 0, seg: .3 }); soft('plaster', px, 2.45, 0, .98, .12, .98, .03, { tint: '#d8ccb4', q: 2, seg: .3 }); box('plaster', px, 2.55, 0, .62, .1, .62, { tint: '#d8ccb4' });
+        for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) box('metal', px + a * .15, 2.8, b * .15, .025, .4, .025, { tint: '#23352b' }); box('glow', px, 2.78, 0, .2, .32, .2, { tint: '#ffd49a' }); box('metal', px, 3.01, 0, .4, .04, .4, { tint: '#23352b' }); lathe('metal', [[.2, 0], [.05, .12], [0, .16]], px, 3.03, 0, { tint: '#23352b', n: 4 }); lamp(px, 2.78, 0, 5.5, '#ffbd78', { r: .2, halo: .5 });
+        box('plaster', s * 4.75, .75, 0, 3.3, 1.5, .28, { tint: '#f4efe3', seg: .25 }); box('plaster', s * 4.75, 1.54, 0, 3.36, .09, .42, { tint: '#d8ccb4', seg: .5 }); box('dash', s * 4.75, .16, 0, 3.34, .32, .34, { uv: 2.9, uv0: 0 }); box('plaster', s * 6.5, .82, 0, .4, 1.64, .4, { tint: '#d8ccb4' });
+        for (const q of [3.7, 5.8]) { cyl('metal', s * q, .1, .75, .045, .06, .18, { tint: '#23352b', n: 8 }); cyl('glow', s * q, .2, .75, .04, .04, .02, { tint: '#ffe0b0', n: 8 }); lamp(s * q, .3, .85, 2.6, '#ffd6a0', { r: .12, halo: .14 }); } lamp(s * 1.7, 1.9, -1.2, 1.6, '#ffc890', { r: .2, halo: 0 });
+        // iron leaf, standing open along the road
+        at(T(s * 2.3, 0, -.3, s * (Math.PI / 2 + .12)), () => { const W = 2.15, G = '#1f4a35', top = (q) => 1.72 + .34 * (q / W) ** 2, m = -s; for (const y of [.14, .5, 1.6]) box('gloss', m * W / 2, y, 0, W, .05, .04, { tint: G }); for (const q of [.03, W - .03]) box('gloss', m * q, (top(q) + .06) / 2, 0, .06, top(q) - .06, .06, { tint: G }); for (let q = .17; q < W - .08; q += .14) rod('gloss', V(m * q, .14, 0), V(m * q, top(q), 0), .012, { tint: G, n: 5 }); for (let i = 0; i < 6; i++) { const a = W * i / 6, b = W * (i + 1) / 6; beam('gloss', V(m * a, top(a), 0), V(m * b, top(b), 0), .045, .05, { tint: G }); } });
+      }
+      const sw = 2.6, sh = sw / 2.29, g = new THREE.PlaneGeometry(sw, sh, 10, 5), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (20 + 375 * uv.getX(i)) / 1585, (20 + 164 * uv.getY(i)) / 192); put('mural', g, T(4.75, .84, .19), { keepUV: true }); box('paint', 4.75, .84, .155, sw + .1, sh + .1, .05, { tint: '#15261c', seg: .5 });
+    });
+  }
   // strings of bulbs between the palms
   festoon(V(-4.5, 4.4, 5.6), V(-3.5, 4.6, 15.7), .8, 20, { i: .7 }); festoon(V(4.4, 4.4, 6.2), V(8.9, 4.6, 19.5), .9, 24, { i: .7 }); festoon(V(-3.3, 4.6, 16), V(8.6, 4.7, 21.8), .75, 24, { i: .7 }); festoon(V(-7.4, 4.5, 26.6), V(-3.5, 4.6, 16.1), .8, 22, { i: .6 });
 
-  festoon(V(-42.8, 4.3, 4.6), V(-25.2, 3.9, 4.7), .75, 38, { i: .6 }); box('paint', -42.8, 2.17, 4.6, .07, 4.34, .07, { tint: '#23352b' });
+  festoon(V(-44.9, 4.3, 4.6), V(-28.2, 3.42, 4.9), .7, 36, { i: .6 }); box('paint', -44.9, 2.17, 4.6, .07, 4.34, .07, { tint: '#23352b' });
 
   /* ───────── planting ───────── */
-  const palms = [[-4.6, 5.4, 8.6], [4.5, 6, 9], [3.6, 10.8, 9.3], [-3.5, 15.9, 9.2], [9, 19.7, 10.4], [8.6, 21.9, 10], [8.9, 26.9, 10.6], [-20.8, 27, 9.4], [8.4, .4, 9.8], [22.3, 11.6, 10.4], [-7.5, 26.7, 8.8], [3.4, 31.4, 9.4], [-13.5, 28, 10], [5.4, 34.6, 10], [26.4, 17.4, 10.8], [26.2, 27.6, 10.2], [-27.6, 15.8, 9.8], [-44.4, 9.6, 10.2], [-45, .4, 9.6], [-39.4, -9.4, 10.6], [-30.4, -9.6, 10], [-9.4, -12.2, 9.8], [3.2, -12.4, 10.2], [15.6, 19.4, 10.2], [18.8, 24.8, 9.6]];
+  const palms = [[-4.6, 5.4, 8.6], [4.5, 6, 9], [3.6, 10.8, 9.3], [-3.5, 15.9, 9.2], [9, 19.7, 10.4], [8.6, 21.9, 10], [8.9, 26.9, 10.6], [-14.7, 40.4, 9.4], [8.4, .4, 9.8], [22.3, 11.6, 10.4], [-7.5, 26.7, 8.8], [3.4, 31.4, 9.4], [-14.9, 30.6, 10], [5.4, 34.6, 10], [26.4, 17.4, 10.8], [26.2, 27.6, 10.2], [-27.6, 15.8, 9.8], [-45.4, 9.6, 10.2], [-45.8, .4, 9.6], [-41.4, -9.4, 10.6], [-32.4, -9.6, 10], [-9.4, -12.2, 9.8], [3.2, -12.4, 10.2], [15.6, 19.4, 10.2], [18.8, 24.8, 9.6], [-5.8, 38.6, 9.2]];
   inst.palm = palms.map(([x, z, h], i) => { mask(x - .3, x + .3, z - .3, z + .3); lamp(x + .6, .15, z + .6, 1.5, '#ffd09a', { halo: 0, r: .1 }); return [x, 0, z, rnd() * 6.28, h, rr(-.06, .06), rr(-.06, .06), i % 2]; });
   const free = (x, z, p = 0) => !masks.some((m) => x > m[0] - p && x < m[1] + p && z > m[2] - p && z < m[3] + p);
   // how far a point lies outside the grounds: the front garden plus the hall and pool garden to the left of the house
-  const outside = (x, z) => Math.min(Math.max(-28.5 - x, x - 31, -13 - z, z - 47.5), Math.max(-46.4 - x, x + 7, -16.6 - z, z - 15.4));
-  inst.tree = []; for (let i = 0; i < 2600 && inst.tree.length < 176; i++) { const x = rr(-80, 66), z = rr(-50, 84), d = outside(x, z); if (d < .4 || rnd() < d / 42) continue; if (inst.tree.some((t) => Math.hypot(t[0] - x, t[2] - z) < 3.4)) continue; inst.tree.push([x, 0, z, rnd() * 6.28, rr(.8, 1.35)]); }
+  const onRoad = (x, z, p) => Math.abs(x - GATE.x) < p && z > 40; // nothing grows across the gate or the road beyond it
+  const outside = (x, z) => Math.min(Math.max(-28.5 - x, x - 31, -13 - z, z - 47.5), Math.max(-47.4 - x, x + 7, -16.6 - z, z - 15.4));
+  inst.tree = []; for (let i = 0; i < 2600 && inst.tree.length < 176; i++) { const x = rr(-80, 66), z = rr(-50, 84), d = outside(x, z); if (d < .4 || rnd() < d / 42 || onRoad(x, z, 9.5)) continue; if (inst.tree.some((t) => Math.hypot(t[0] - x, t[2] - z) < 3.4)) continue; inst.tree.push([x, 0, z, rnd() * 6.28, rr(.8, 1.35)]); }
   for (const [x, z, q] of [[14.2, 21.6, .74], [20.6, 20.4, .86], [17, 27, .78], [22.8, 26.4, .9], [-26.2, 24.4, .8]]) inst.tree.push([x, 0, z, rnd() * 6.28, q]);
-  inst.thicket = []; for (let i = 0; i < 9000 && inst.thicket.length < 390; i++) { const x = rr(-66, 52), z = rr(-34, 68), d = outside(x, z); if (d < .3 || d > 17) continue; if (inst.thicket.some((t) => Math.hypot(t[0] - x, t[2] - z) < 1.9)) continue; inst.thicket.push([x, 0, z, rnd() * 6.28, rr(2.2, 3.5) + d * .16]); }
+  inst.thicket = []; for (let i = 0; i < 9000 && inst.thicket.length < 390; i++) { const x = rr(-66, 52), z = rr(-34, 68), d = outside(x, z); if (d < .3 || d > 17 || onRoad(x, z, 11)) continue; if (inst.thicket.some((t) => Math.hypot(t[0] - x, t[2] - z) < 1.9)) continue; inst.thicket.push([x, 0, z, rnd() * 6.28, rr(2.2, 3.5) + d * .16]); }
   const bush = (x, z, s) => grow('bush', [x, 0, z, rnd() * 6.28, s]), areca = (x, z, s) => (inst.areca ??= []).push([x, 0, z, rnd() * 6.28, s]), heli = (x, z, s) => (inst.heliconia ??= []).push([x, 0, z, rnd() * 6.28, s]), fern = (x, z, s) => (inst.fern ??= []).push([x, 0, z, rnd() * 6.28, s]);
-  for (let x = -45; x < 31; x += 1.5) { if (x > -10) bush(x + rr(-.5, .5), rr(-11.8, -10.4), rr(1.1, 1.9)); else bush(x + rr(-.5, .5), rr(-16.4, -15), rr(1.1, 1.8)); if (x > -28) bush(x + rr(-.5, .5), rr(45.4, 47), rr(1, 1.7)); else bush(x + rr(-.5, .5), rr(14.2, 15.4), rr(1, 1.6)); } for (let z = -15; z < 14; z += 1.5) bush(rr(-46.1, -45.1), z, rr(1.1, 1.8)); for (let z = -10; z < 46; z += 1.5) { if (z > 15) bush(rr(-27.6, -26), z, rr(1.1, 1.8)); bush(rr(29, 30.4), z, rr(1.1, 1.8)); }
+  for (let x = -46.5; x < 31; x += 1.5) { if (x > -10) bush(x + rr(-.5, .5), rr(-11.8, -10.4), rr(1.1, 1.9)); else bush(x + rr(-.5, .5), rr(-16.4, -15), rr(1.1, 1.8)); if (x > -28) { if (!onRoad(x, 45, 8.4)) bush(x + rr(-.5, .5), rr(45.4, 47), rr(1, 1.7)); } else bush(x + rr(-.5, .5), rr(14.2, 15.4), rr(1, 1.6)); } for (let z = -15; z < 14; z += 1.5) bush(rr(-47.2, -46.3), z, rr(1.1, 1.8)); for (let z = -10; z < 46; z += 1.5) { if (z > 15) bush(rr(-27.6, -26), z, rr(1.1, 1.8)); bush(rr(29, 30.4), z, rr(1.1, 1.8)); }
   for (const s of [-1, 1]) { areca(s * 4.0, 1.1, 1.05); areca(s * 5.2, .9, 1.2); fern(s * 3.4, 1.9, .55); fern(s * 4.6, 1.9, .6); if (s < 0) continue; heli(s * 6.6, 1, 1); bush(s * 7.7, -.6, 1.1); bush(s * 8.6, -2.5, 1.5); areca(s * 7.6, 1.2, 1.1); }
   for (const [x, z, s] of [[-25.2, 19.4, 1.5], [13.2, 18, 1.5], [15.2, 24.4, 1.8], [19.6, 17.6, 1.7], [21.6, 23.2, 1.9], [13, 27.6, 1.4], [24.6, 21, 2]]) bush(x, z, s);
-  for (const [x, z] of [[-13.1, 24.4], [-15, 25], [-17.4, 24.6], [-20, 25.2], [-23, 24.6], [-25.2, 21], [-43.8, 11.4], [-44.2, 5.8]]) { areca(x, z, rr(.9, 1.3)); fern(x + .9, z + .5, rr(.5, .7)); bush(x + rr(-.8, .8), z - .8, rr(.6, .9)); }
+  for (const [x, z] of [[-25.4, 30.4], [-25.2, 34], [-25.6, 38], [-24.6, 41.6], [-25, 26.4], [-25.2, 21], [-44.8, 11.4], [-45.4, 5.8]]) { areca(x, z, rr(.9, 1.3)); fern(x + .9, z + .5, rr(.5, .7)); bush(x + rr(-.8, .8), z - .8, rr(.6, .9)); }
   for (const [x, z] of [[8.6, -1], [11.2, -1.2], [14, -1.1], [17, -1.2], [20, -.6], [20.2, 3], [20.1, 7], [20.3, 10.4], [18, 12.2], [15.4, 12.3]]) { areca(x, z, rr(.8, 1.15)); fern(x + .6, z + .5, rr(.5, .7)); }
   for (const [x, z] of [[16, 44], [19, 44.4], [22, 44], [13, 45.6], [10.8, 29.6], [8.6, 41.5], [8, 44]]) { areca(x, z, rr(.9, 1.3)); heli(x + .9, z + .4, rr(.8, 1.1)); fern(x - .7, z + .6, rr(.5, .7)); }
-  for (const [x, z] of [[-10, 34], [-6, 37], [-2, 39], [2, 40], [-14, 32], [-18, 30], [5, 38]]) { areca(x, z, rr(1, 1.4)); bush(x + 1.2, z + .8, rr(1.1, 1.8)); bush(x - 1.1, z + 1.4, rr(1, 1.6)); fern(x + .3, z - .9, rr(.6, .8)); }
-  for (const [x, z, q] of [[-7.3, -.9, .8], [-7.3, -5, .85], [-7.4, -8.4, .9], [-13.4, -14.2, 1.1], [-18, -14.3, 1.1], [-22.6, -14.2, 1.1], [-26.4, -13.3, 1.1], [-44.3, -2.6, .9], [-27.4, -11.4, 1], [-32.6, -8.4, 1.25], [-35.4, -8.6, 1.3], [-37.6, -8.2, 1.2], [-42, -8.3, 1.25], [-10.6, 2.9, .75], [-10.6, -1.4, .8], [-10.6, -6.6, .85], [-7.4, -10.2, .9], [-4.4, -10.4, 1], [-1, -10.2, 1.1], [2.4, -10.6, 1], [12.4, 19.6, 1.2], [17.2, 21.2, 1.3], [20.4, 28.4, 1.2], [16.4, 16.6, 1.1]]) { areca(x, z, q); fern(x + .5, z - .8, rr(.5, .7)); if (rnd() < .6) heli(x - .4, z + .9, rr(.7, .95)); }
-  for (let x = -14; x > -24; x -= 1.7) { fern(x, 5.3 + rr(-.1, .1), rr(.42, .58)); } // low, so the lit hall stays open to the garden
+  for (const [x, z] of [[-1.2, 42.6], [1.4, 38.4], [2.4, 41.4], [-21.4, 43], [-18.4, 43.4], [5, 38]]) { areca(x, z, rr(1, 1.4)); bush(x + 1.2, z + .8, rr(1.1, 1.8)); bush(x - 1.1, z + 1.4, rr(1, 1.6)); fern(x + .3, z - .9, rr(.6, .8)); }
+  for (const [x, z, q] of [[-7.3, -.9, .8], [-7.3, -5, .85], [-7.4, -8.4, .9], [-13.4, -14.2, 1.1], [-18, -14.3, 1.1], [-22.6, -14.2, 1.1], [-26.4, -13.3, 1.1], [-45.6, -2.6, .9], [-29.4, -11.4, 1], [-34.6, -8.4, 1.25], [-37.4, -8.6, 1.3], [-39.6, -8.2, 1.2], [-44, -8.3, 1.25], [-13, -10.6, 1.1], [-19.5, -10.8, 1.1], [-25.4, -10.7, 1.1], [-7.4, -10.2, .9], [-4.4, -10.4, 1], [-1, -10.2, 1.1], [2.4, -10.6, 1], [12.4, 19.6, 1.2], [17.2, 21.2, 1.3], [20.4, 28.4, 1.2], [16.4, 16.6, 1.1]]) { areca(x, z, q); fern(x + .5, z - .8, rr(.5, .7)); if (rnd() < .6) heli(x - .4, z + .9, rr(.7, .95)); }
+  for (const q of [4.6, 6.1, 7.6]) for (const s of [-1, 1]) fern(HX + s * q, 5.25 + rr(-.08, .08), rr(.42, .56)); // low, so the lit hall stays open to the garden
   heli(-4.4, 24.2, 1.25); heli(-4.9, 23.2, 1.05); fern(-4.2, 25, .6);
 
   veg.jali = jaliGeo(); veg.palm0 = crown(24, 58, 11); veg.palm1 = crown(20, 58, 23); veg.trunk = trunk(); veg.areca = areca_(); veg.fern = fernGeo(); veg.heliconia = heliconia(); veg.tree0 = tree(31); veg.tree1 = tree(57); veg.bush = bushGeo(); veg.sprig = sprig(); veg.tuft = tuft();
-  const tufts = [], spots = [[0, 10, 8, 4300], [-2.2, 21.5, 6.2, 5600], [6, 19.4, 4.4, 2500], [-6.5, 8.5, 5, 1700], [6, 27, 4.6, 2000], [-9, 18.5, 4.5, 1500], [7.6, 10.4, 3, 900], [3.6, 25.4, 3.6, 1700], [9.6, 9.4, 2.6, 900], [-13.6, 10.4, 3.6, 1700], [-19, 10.4, 3, 1200], [-24, 9.6, 2.6, 800], [-7.5, -1.4, 1.5, 500], [-7.5, -5, 1.5, 500], [-32, 7.8, 3.4, 1700], [-38, 7.8, 3.4, 1500], [-31, 12, 3, 800]], groups = [];
+  const tufts = [], spots = [[0, 10, 8, 4300], [-2.2, 21.5, 6.2, 5600], [6, 19.4, 4.4, 2500], [-6.5, 8.5, 5, 1700], [6, 27, 4.6, 2000], [-9, 18.5, 4.5, 1500], [7.6, 10.4, 3, 900], [3.6, 25.4, 3.6, 1700], [9.6, 9.4, 2.6, 900], [-13.6, 10.4, 3.6, 1700], [-19, 10.4, 3, 1200], [-24, 9.6, 2.6, 800], [-7.5, -1.4, 1.5, 500], [-7.5, -5, 1.5, 500], [-34, 7.8, 3.4, 1700], [-40, 7.8, 3.4, 1500], [-29, 11, 3.4, 900]], groups = [];
   for (const [cx, cz, R, n] of spots) { const from = tufts.length; for (let i = 0; i < n * 3 && tufts.length < from + n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * R, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (free(x, z, .02)) tufts.push([x, 0, z, rnd() * 6.283, rr(.7, 1.3) * (r > R * .7 ? 1 - (r / R - .7) * 2 : 1)]); } groups.push([cx, cz, R, from, tufts.length - from]); }
   inst.tuft = tufts;
   for (const k in inst) if (!['palm', 'tree', 'jali', 'tuft', 'sprig', 'thicket'].includes(k)) inst[k] = inst[k].filter((p) => p[1] > .01 || free(p[0], p[2], -.2));
