@@ -2,20 +2,19 @@ import cfg from '../site.config.js';
 import { STOPS, ease } from './path.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], base = import.meta.env.BASE_URL;
-const NAMES = ['Arrival', 'Garden', 'Rooms', 'Campfire', 'Kitchen', 'Party hall', 'Wings wall', 'Sitting spot', 'Pool'], END = STOPS.length - 1;
+const NAMES = ['Arrival', 'Garden', 'Rooms', 'Campfire', 'Kitchen', 'Party hall', 'Wings wall', 'Pool'], END = STOPS.length - 1;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)'), walk = $('#walk'), canvas = $('#view'), stage = $('#stage'), root = document.documentElement;
 
 /* page content driven by data */
 const cards = [ // picture, place on the walk, heading, text, size, what to book, button
   ['garden', 'rooms', 'Garden view rooms', 'In the main house, looking out at the lawn and the coconut palms.', 'wide', 'garden', 'Book a garden room'],
   ['dorm', 'rooms', 'Dorm room for nine', 'Nine beds in one room on the top floor, for groups who want to stay together.', 'wide', 'dorm', 'Book the dorm'],
-  ['pool', 'pool', 'Pool', 'With a stone waterfall wall that lights up after dark.', ''],
-  ['sitting', 'sitting', 'Sitting spot', 'Cushioned chairs on a timber deck between the hall and the pool.', ''],
+  ['hall', 'hall', 'Party hall', 'For birthdays, weddings, reunions and company events.', '', 'hall', 'Ask for a date'],
+  ['wings', 'wings', 'Wings wall', 'A painted pair of wings on the hall wall facing the pool, at just the right height for a photo.', ''],
+  ['pool', 'pool', 'Pool', 'Right beside the party hall, with a stone waterfall wall that lights up after dark.', ''],
   ['campfire', 'campfire', 'Campfire', 'Log seats around a stone fire ring, under string lights.', ''],
-  ['hall', 'hall', 'Party hall', 'For birthdays, weddings, reunions and company events.', 'wide', 'hall', 'Ask for a date'],
-  ['kitchen', 'kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', 'wide'],
-  ['lawn', 'garden', 'Garden and gazebo', 'Swing seats, a gazebo and a hand-painted wall, all under the trees.', 'wide'],
-  ['wings', 'wings', 'Wings wall', 'A painted pair of wings on the hall wall, at just the right height for a photo.', 'wide'],
+  ['kitchen', 'kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', ''],
+  ['lawn', 'garden', 'Garden and gazebo', 'Swing seats, a gazebo and a hand-painted wall, all under the trees.', ''],
 ];
 $('#cards').innerHTML = cards.map(([img, stop, h, p, c, k, b]) => `<article class="card ${c}"><a href="#${stop}" data-stop="${stop}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="960" height="640" src="${base}posters/${img}-card.webp${__V__}" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${k}">${b}</button>` : ''}</article>`).join('');
 $('#stops').innerHTML = NAMES.map((n, i) => `<li><button data-stop="${i}" aria-label="${n}"><span>${n}</span></button></li>`).join('');
@@ -110,11 +109,10 @@ setTimeout(start, 80);
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (!seen) v.pause(); else if (!held) play(); }, { threshold: .35 }).observe(v);
 }
 
-/* more places nearby: a photo where there is one, otherwise a drawing and a link to real photos */
+/* more places nearby: a real photo of each, with its credit */
 {
-  const art = '<rect width="600" height="400" fill="#f4c9a4"/><circle cx="196" cy="150" r="44" fill="#fff1d2"/><path d="M0 228q90-40 190-16t210-22 200 8v202H0z" fill="#cf9f86"/><path d="M0 262q120-34 250-8t350-28v174H0z" fill="#7d8f6b"/><path d="M96 400c22-92 108-176 236-190 126-14 214 74 268 122v68z" fill="#45514a"/><path d="M96 400c22-92 108-176 236-190 26-3 50-1 72 5-92 10-176 78-206 185z" fill="#5d6a60"/><g fill="#26332c"><path d="M352 206l5-34h12l3 32zM398 208l1-36h12l6 40z"/><path d="M338 172q46-20 94-3l-3 12h-88z"/></g><g fill="none" stroke="#26332c" stroke-width="3" stroke-linecap="round"><path d="M452 232v-28M486 250v-28M520 272v-28M554 297v-28M452 206l34 18 34 22 34 25"/></g><path d="M0 352q60-30 120-8t130 56H0z" fill="#1c3a29"/>',
-    x = 'target="_blank" rel="noopener"', p = (f) => `${base}photos/${f}`;
-  $('#places').innerHTML = cfg.nearby.map((n) => `<article>${n.photo ? `<img loading="lazy" decoding="async" width="1200" height="800" src="${p(n.photo)}"${n.small ? ` srcset="${p(n.small)} 640w, ${p(n.photo)} 1200w" sizes="(max-width:700px) 92vw, 31vw"` : ''} alt="${n.alt || n.name}">` : `<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Drawing of ${n.name}">${art}</svg>`}<h3>${n.name}</h3><p>${n.text}</p>${!n.photo && n.more ? `<a class="more" href="${n.more}" ${x}>See photos on Kerala Tourism</a>` : ''}${n.photo && n.credit ? `<small>Photo: <a href="${n.credit.page}" ${x}>${n.credit.by}</a>, <a href="${n.credit.url}" ${x}>${n.credit.licence}</a>${n.credit.changes ? `, ${n.credit.changes}` : ''}</small>` : ''}</article>`).join('');
+  const x = 'target="_blank" rel="noopener"', p = (f) => `${base}photos/${f}`;
+  $('#places').innerHTML = cfg.nearby.map((n) => `<article><img loading="lazy" decoding="async" width="1200" height="800" src="${p(n.photo)}"${n.small ? ` srcset="${p(n.small)} 640w, ${p(n.photo)} 1200w" sizes="(max-width:700px) 92vw, 46vw"` : ''} alt="${n.alt || n.name}"><h3>${n.name}</h3><p>${n.text}</p>${n.more ? `<a class="more" href="${n.more.url}" ${x}>${n.more.label}</a>` : ''}${n.credit ? `<small>${n.credit.from || 'Photo'}: <a href="${n.credit.page}" ${x}>${n.credit.by}</a>, <a href="${n.credit.url}" ${x}>${n.credit.licence}</a>${n.credit.changes ? `, ${n.credit.changes}` : ''}</small>` : ''}</article>`).join('');
 }
 
 /* photo tilt */

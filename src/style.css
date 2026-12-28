@@ -123,8 +123,8 @@ header .btn{min-height:44px;padding:.55em 1.4em}
 .near figure svg{width:24px;height:24px;fill:currentColor}
 .near .s,.near .on .p{display:none}
 .near .on .s{display:inline}
-#places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(40px,5vw,72px) clamp(20px,2.4vw,36px);margin-top:clamp(56px,8vw,120px)}
-#places img,#places svg{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:18px;background:#b9cba6}
+#places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(40px,5vw,72px) clamp(20px,2.4vw,36px);margin-top:clamp(56px,8vw,120px)}
+#places img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:18px;background:#b9cba6}
 #places h3{font-size:clamp(1.6rem,2.1vw,2rem);margin-top:18px}
 #places p{max-width:34rem;margin-top:6px;color:#33503f}
 #places small{display:block;margin-top:10px;font-size:.8125rem;color:#4a6353}

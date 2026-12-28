@@ -49,4 +49,11 @@ Use HTTPS.
 
 ## Photo credits
 
-`public/photos/poomala-dam-*.webp` ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) and `public/photos/poomala-lake-*.webp` ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) are by Manojk on Wikimedia Commons ([dam](https://commons.wikimedia.org/wiki/File:Poomala_Image0165.jpg), [lake](https://commons.wikimedia.org/wiki/File:Poomala.jpg)), cropped, with the colours of the first adjusted. All other photos belong to the resort.
+Photos of nearby places are by other people and are used under Creative Commons licences:
+
+- `poomala-dam-*.webp`: Manojk, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Poomala_Image0165.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped, colours adjusted
+- `poomala-lake-*.webp`: Manojk, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Poomala.jpg), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), cropped
+- `poomala-stream-*.webp`: Jaseem Hamza, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Small_Water_in_Poomala_-_panoramio.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), cropped
+- `cheppara-*.webp`: still from a [YouTube video by Dheedha’s vlogs](https://www.youtube.com/watch?v=ZVUKWhakEOs) that is marked "Creative Commons Attribution licence (reuse allowed)", cropped, colours adjusted
+
+All other photos belong to the resort.
