@@ -1,4 +1,5 @@
 import { createTuner } from './tuner.js';
+import { createSharp } from './sharp.js';
 import {
   WebGLRenderer, Scene, PerspectiveCamera, DirectionalLight, Color, Vector3, FogExp2, Mesh, InstancedMesh, Matrix4, Quaternion, Euler, BufferGeometry, InstancedBufferGeometry, BufferAttribute, Float32BufferAttribute, InstancedBufferAttribute,
   MeshStandardMaterial, MeshLambertMaterial, MeshBasicMaterial, ShaderMaterial, TextureLoader, SRGBColorSpace, RepeatWrapping, ClampToEdgeWrapping, DoubleSide, BackSide, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap, PMREMGenerator,
@@ -6,7 +7,7 @@ import {
 } from 'three';
 import { sample, STOPS } from './path.js';
 
-const U = { uTime: { value: 0 }, uSky: { value: new Color(1, 1, 1) }, uLamp: { value: .12 }, uNight: { value: 0 }, uEnv: { value: 1 }, uSun: { value: new Color() }, uSunDir: { value: new Vector3() }, uHor: { value: new Color() }, uZen: { value: new Color() }, uPx: { value: 900 } };
+const U = { uTime: { value: 0 }, uSky: { value: new Color(1, 1, 1) }, uLamp: { value: .12 }, uNight: { value: 0 }, uEnv: { value: 1 }, uSun: { value: new Color() }, uSunDir: { value: new Vector3() }, uHor: { value: new Color() }, uZen: { value: new Color() }, uPx: { value: 900 }, uBias: { value: 0 }, uSeed: { value: 0 } };
 const mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const track = (keys) => (t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1], k = sm(a[0], b[0], t); return a[1].map((v, j) => mix(v, b[1][j], k)); };
 const SKYMUL = track([[0, [1, 1, 1]], [.36, [.92, .82, .78]], [.56, [.52, .40, .46]], [.78, [.09, .10, .17]], [1, [.034, .046, .085]]]);
@@ -22,14 +23,14 @@ vec3 skyCol(vec3 d,float cl){float y=max(d.y,0.);vec3 c=mix(uHor,uZen,pow(smooth
   vec2 g=d.xz/(1.+d.y)*170.;vec2 id=floor(g);float h=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5);vec2 o=fract(g)-.5-(vec2(fract(h*91.),fract(h*47.))-.5)*.6;c+=uNight*(1.-m)*step(.965,h)*smoothstep(.13,.0,length(o))*(.25+.75*fract(h*313.))*smoothstep(.05,.4,d.y);}
  return c;}`;
 
-export async function createWorld({ canvas, base = './', tier, onProgress = () => {} }) {
+export async function createWorld({ canvas, base = './', tier, screen, onProgress = () => {} }) {
   const low = tier === 'low';
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+  const renderer = new WebGLRenderer({ canvas, antialias: !low, powerPreference: 'high-performance', stencil: false });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = true;
   const scene = new Scene(), camera = new PerspectiveCamera(42, 1, .12, 260); scene.fog = new FogExp2(0x000000, .0085);
 
   // textures decode in parallel with the geometry
-  const L = new TextureLoader(), aniso = Math.min(low ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), all = [];
+  const L = new TextureLoader(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), all = [];
   const tex = (n, { srgb = true, wrap = RepeatWrapping, a = aniso } = {}) => { let t; const p = new Promise((ok) => { t = L.load(`${base}tex/${n}.webp${__V__}`, ok, undefined, () => ok(null)); }); t.wrapS = t.wrapT = wrap; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = a; all.push(p); t.userData.p = p; return t; };
   const N = { srgb: false }, C = { wrap: ClampToEdgeWrapping };
   const X = { grass: tex('grass'), grassN: tex('grass_n', N), pavers: tex('pavers'), paversN: tex('pavers_n', N), plaster: tex('plaster'), plasterN: tex('plaster_n', N), wood: tex('wood'), woodN: tex('wood_n', N), bark: tex('bark'), barkN: tex('bark_n', N), gravel: tex('gravel'), gravelN: tex('gravel_n', N), pool: tex('pooltile'), waterN: tex('water_n', N), leaves: tex('leaves', { ...C, a: 4 }), foliage: tex('foliage', { ...C, a: 4 }), broad: tex('broadleaf', C), chef: tex('chef', C), mural: tex('mural', { ...C, a: 8 }), wings: tex('wings', { ...C, a: 8 }), dash: tex('dash'), neon: tex('neon', { ...C, a: 8 }), tiles: tex('tiles'), gsky: tex('ground_sky', { srgb: false, wrap: ClampToEdgeWrapping, a: 1 }), glamp: tex('ground_lamp', { srgb: false, wrap: ClampToEdgeWrapping, a: 1 }) };
@@ -47,8 +48,9 @@ export async function createWorld({ canvas, base = './', tier, onProgress = () =
       Object.assign(s.uniforms, U, GL);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 tint;varying vec3 vT,vS,vL;varying float vY;${o.vHead || ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvT=pow(tint.rgb,vec3(2.2));vY=0.;${o.v || 'vS=aSky.rgb*aSky.rgb*4.;vL=aLamp.rgb*aLamp.rgb*8.;'}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${o.vn || ''}`);
-      let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vT,vS,vL;varying float vY;uniform vec3 uSky,uHor;uniform float uLamp,uNight,uEnv,uTime;${o.fHead || ''}`);
-      if (o.flag) f = f.replace('#include <map_fragment>', '#ifdef USE_MAP\nif(vMapUv.x<1.6)diffuseColor*=texture2D(map,vMapUv,-.7);\n#endif');
+      let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vT,vS,vL;varying float vY;uniform vec3 uSky,uHor;uniform float uLamp,uNight,uEnv,uTime,uBias,uSeed;${o.fHead || ''}`).replace('#include <shadowmap_pars_fragment>', CH.grain).replace('#include <normal_fragment_maps>', CH.nmap);
+      if (o.flag) f = f.replace('#include <map_fragment>', '#ifdef USE_MAP\nif(vMapUv.x<1.6)diffuseColor*=texture2D(map,vMapUv,-.7+uBias);\n#endif');
+      else f = f.replace('#include <map_fragment>', '#ifdef USE_MAP\ndiffuseColor*=texture2D(map,vMapUv,uBias);\n#endif');
       f = f.replace('#include <color_fragment>', `diffuseColor.rgb*=vT;${o.c || ''}`).replace('#include <emissivemap_fragment>', o.e || '');
       f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         vec3 sE=vS,lE=vL;${o.f || ''}
@@ -63,7 +65,7 @@ export async function createWorld({ canvas, base = './', tier, onProgress = () =
     m.customProgramCacheKey = () => o.key || 'lit'; return m;
   }
   const DN = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', DL = 'float d0=dot(geometryNormal,directLight.direction);float dotNL=saturate(d0)*.72+saturate(-d0)*.5+.08;';
-  const CH = { phys: ShaderChunk.lights_physical_pars_fragment.replace(DN, DL).replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += irradiance * (saturate(d0)/max(dotNL,.001)) *'), lamb: ShaderChunk.lights_lambert_pars_fragment.replace(DN, DL) };
+  const CH = { grain: ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', 'interleavedGradientNoise( gl_FragCoord.xy + uSeed )'), nmap: ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'texture2D( normalMap, vNormalMapUv, uBias )'), phys: ShaderChunk.lights_physical_pars_fragment.replace(DN, DL).replace('reflectedLight.directSpecular += irradiance *', 'reflectedLight.directSpecular += irradiance * (saturate(d0)/max(dotNL,.001)) *'), lamb: ShaderChunk.lights_lambert_pars_fragment.replace(DN, DL) };
   const std = (p, o) => lit(new MeshStandardMaterial(p), o), nm = (t, k) => ({ normalMap: t, normalScale: new Vector2(k, k) });
   const mats = {
     plaster: std({ map: X.plaster, ...nm(X.plasterN, .55), roughness: .9 }), wood: std({ map: X.wood, ...nm(X.woodN, .7), roughness: .58, envMapIntensity: .55 }, { key: 'wood', c: 'diffuseColor.rgb*=pow(max(vT,vec3(.02)),vec3(-.5))*vec3(.93,1.10,1.22);' }), floor: std({ map: X.wood, ...nm(X.woodN, .35), roughness: .2, color: 0x9a7a62, envMapIntensity: 1 }, { key: 'floor', f: 'lE*=1.05;' }),
@@ -87,20 +89,22 @@ export async function createWorld({ canvas, base = './', tier, onProgress = () =
     const R = head.pool.rect, sh = new Shape([[-120, -120], [120, -120], [120, 120], [-120, 120]].map((p) => new Vector2(...p))), h = new Path([[R[0] - .2, -R[2] + .2], [R[1] + .2, -R[2] + .2], [R[1] + .2, -R[3] - .2], [R[0] - .2, -R[3] - .2]].map((p) => new Vector2(...p))); sh.holes.push(h);
     const g = new ShapeGeometry(sh); g.rotateX(-Math.PI / 2); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 3.4, p.getZ(i) / 3.4); g.setAttribute('tint', new BufferAttribute(new Uint8Array(p.count * 4).fill(255), 4, true));
     const m = std({ map: X.grass, ...nm(X.grassN, .55), color: new Color(1.75, 1.7, 1.5), roughness: .95, envMapIntensity: .25 }, { key: 'lawn', vHead: 'varying vec2 vG;', v: 'vG=position.xz;vS=vL=vec3(0.);', fHead: `varying vec2 vG;uniform sampler2D uGS,uGL,uNoise;${GUV}`,
-      c: 'float mac=texture2D(uNoise,vG*.021).r,mi=texture2D(uNoise,vG*.13).r;diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vMapUv*.61+.4).rgb,.3)*mix(vec3(.92,1.05,.82),vec3(1.28,1.12,.78),smoothstep(.35,.7,mac))*(.78+.44*mi);vec2 ed=max(vec2(-27.,-11.)-vG,vG-vec2(30.,46.)),eb=max(vec2(-49.,-15.2)-vG,vG-vec2(-6.,13.));float fl=smoothstep(-1.5,2.5,min(max(ed.x,ed.y),max(eb.x,eb.y)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.042,.022)*(.6+mi),fl*.85);float so=min(min(length((vG-vec2(-1.7,21.3))*vec2(.62,.72)),length((vG-vec2(1.6,24.9))*vec2(.6,.8))),min(length((vG-vec2(2.4,21.4))*vec2(.55,.8)),length((vG-vec2(14.6,5.4))*vec2(.17,.17))));so=smoothstep(1.02,.5,so+(mi-.5)*.9+(texture2D(uNoise,vG*.6).r-.5)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.095,.05)*(.62+.7*texture2D(uNoise,vG*.9).r),so*.82);',
+      c: 'float mac=texture2D(uNoise,vG*.021).r,mi=texture2D(uNoise,vG*.13).r;diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vMapUv*.61+.4,uBias).rgb,.3)*mix(vec3(.92,1.05,.82),vec3(1.28,1.12,.78),smoothstep(.35,.7,mac))*(.78+.44*mi);vec2 ed=max(vec2(-27.,-11.)-vG,vG-vec2(30.,46.)),eb=max(vec2(-49.,-15.2)-vG,vG-vec2(-6.,13.));float fl=smoothstep(-1.5,2.5,min(max(ed.x,ed.y),max(eb.x,eb.y)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.042,.022)*(.6+mi),fl*.85);float so=min(min(length((vG-vec2(-1.7,21.3))*vec2(.62,.72)),length((vG-vec2(1.6,24.9))*vec2(.6,.8))),min(length((vG-vec2(2.4,21.4))*vec2(.55,.8)),length((vG-vec2(14.6,5.4))*vec2(.17,.17))));so=smoothstep(1.02,.5,so+(mi-.5)*.9+(texture2D(uNoise,vG*.6).r-.5)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.095,.05)*(.62+.7*texture2D(uNoise,vG*.9).r),so*.82);',
       f: 'vec2 gu=guv(vG);vec3 a=texture2D(uGS,gu).rgb,b=texture2D(uGL,gu).rgb;sE=a*a*4.*mix(1.,.4,fl);lE=b*b*8.*(1.-fl)*vec3(.44,1.,.5);' });
     const M = new Mesh(g, m); M.receiveShadow = true; M.name = 'lawn'; scene.add(M);
   }
   // planting
   // each species is split into zones, so plants behind the camera are never drawn and near ones hide far ones cheaply
   const zones = (l, max) => { if (l.length <= max) return [l]; const X = l.map(([m]) => m.elements[12]), Z = l.map(([m]) => m.elements[14]), k = Math.max(...X) - Math.min(...X) > Math.max(...Z) - Math.min(...Z) ? 12 : 14; l.sort((a, b) => a[0].elements[k] - b[0].elements[k]); const h = l.length >> 1; return [...zones(l.slice(0, h), max), ...zones(l.slice(h), max)]; };
-  const inst = (veg, key, mat, place, cast, limit = 1e9, per = 1e9) => {
+  // core = how many of a kind every phone draws; the rest, and the thicker grass, are left out only on slow ones (see rich)
+  const extra = [], blades = []; const inst = (veg, key, mat, place, cast, core = 1e9, per = 1e9) => {
     const b = geo(head.veg[veg]), src = head.inst[key], v = head.veg[veg], all = []; b.setAttribute('uv', new BufferAttribute(Float32Array.from(v.uv, (q) => q / 4096), 2)); b.computeBoundingSphere();
-    for (let i = 0; i < src.c; i++) { const m = place(src.m.subarray(i * 8, i * 8 + 8), i); if (m && all.length < limit) all.push([m, i]); }
-    for (const list of zones(all, per)) {
+    for (let i = 0; i < src.c; i++) { const m = place(src.m.subarray(i * 8, i * 8 + 8), i); if (m) all.push([m, i]); }
+    const rest = low ? all.splice(core) : [];
+    for (const list of [...zones(all, per), ...(rest.length ? zones(rest, per) : [])]) {
       const g = new BufferGeometry(), e = new Uint8Array(list.length * 16); for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.index); g.boundingSphere = b.boundingSphere;
       list.forEach(([, i], j) => e.set(src.e.subarray(i * 16, i * 16 + 16), j * 16)); ['iS', 'iL', 'iS2', 'iL2'].forEach((n, k) => { const a = new Uint8Array(list.length * 4); for (let i = 0; i < list.length; i++) a.set(e.subarray(i * 16 + k * 4, i * 16 + k * 4 + 4), i * 4); g.setAttribute(n, new InstancedBufferAttribute(a, 4, true)); });
-      const M = new InstancedMesh(g, mat, list.length); list.forEach(([m], j) => M.setMatrixAt(j, m)); M.castShadow = cast; M.receiveShadow = true; M.computeBoundingSphere(); M.boundingSphere.radius += .6; M.name = veg; if (key === 'tree' || key === 'thicket') { M.renderOrder = key === 'tree' ? 2 : 1; M.receiveShadow = false; } scene.add(M);
+      const M = new InstancedMesh(g, mat, list.length); list.forEach(([m], j) => M.setMatrixAt(j, m)); M.castShadow = cast; M.receiveShadow = true; M.computeBoundingSphere(); M.boundingSphere.radius += .6; M.name = veg; if (key === 'tree' || key === 'thicket') { M.renderOrder = key === 'tree' ? 2 : 1; M.receiveShadow = false; } if (rest.includes(list[0])) extra.push(M); scene.add(M);
     }
   };
   const m4 = (x, y, z, ry, s, sy = s, rx = 0, rz = 0) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(s / 2000, sy / 2000, s / 2000));
@@ -114,15 +118,16 @@ export async function createWorld({ canvas, base = './', tier, onProgress = () =
   inst('areca', 'areca', areca, (p) => m4(p[0], p[1], p[2], p[3], p[4]), true, 1e9, 6); inst('fern', 'fern', areca, (p) => m4(p[0], p[1], p[2], p[3], p[4]), true); inst('heliconia', 'heliconia', leafMat({ map: X.broad, side: DoubleSide, roughness: .38, envMapIntensity: .8 }, 'heli', '.05', '1.2'), (p) => m4(p[0], p[1], p[2], p[3], p[4]), true);
   const treeM = leafMat({ map: X.leaves, side: DoubleSide, alphaTest: .42 }, 'tree', '.09', '.9', 'sE*=.8;' + up('.75,.85,.34', '.32', '.22'), MeshLambertMaterial);
   const treeF = leafMat({ map: X.foliage, side: DoubleSide, alphaTest: .46, color: new Color(1.72, 1.5, .98) }, 'tree', '.09', '.9', 'sE*=.8;' + up('.75,.85,.34', '.32', '.22'), MeshLambertMaterial);
-  inst('bush', 'thicket', treeF, (p) => m4(p[0], -.2, p[2], p[3], p[4]), false, low ? 170 : 999, 16); inst('tree0', 'tree', treeF, (p, i) => i % 2 ? null : m4(p[0], 0, p[2], p[3], p[4]), false, low ? 45 : 999, 6); inst('tree1', 'tree', treeF, (p, i) => i % 2 ? m4(p[0], 0, p[2], p[3], p[4]) : null, false, low ? 45 : 999, 6); inst('bush', 'bush', treeM, (p) => m4(p[0], p[1], p[2], p[3], p[4]), true, 1e9, 10); inst('sprig', 'sprig', treeM, (p) => m4(p[0], p[1], p[2], p[3], p[4]), false);
+  inst('bush', 'thicket', treeF, (p) => m4(p[0], -.2, p[2], p[3], p[4]), false, 170, 16); inst('tree0', 'tree', treeF, (p, i) => i % 2 ? null : m4(p[0], 0, p[2], p[3], p[4]), false, 45, 6); inst('tree1', 'tree', treeF, (p, i) => i % 2 ? m4(p[0], 0, p[2], p[3], p[4]) : null, false, 45, 6); inst('bush', 'bush', treeM, (p) => m4(p[0], p[1], p[2], p[3], p[4]), true, 1e9, 10); inst('sprig', 'sprig', treeM, (p) => m4(p[0], p[1], p[2], p[3], p[4]), false);
   inst('jali', 'jali', lit(new MeshStandardMaterial({ roughness: .92, envMapIntensity: .2 }), { key: 'jali', vHead: VH, v: 'float k=normal.z>0.?1.:0.;vec3 a=mix(iS2.rgb,iS.rgb,k),b=mix(iL2.rgb,iL.rgb,k);if(abs(normal.z)<.5){a=(iS.rgb+iS2.rgb)*.42;b=(iL.rgb+iL2.rgb)*.45;}vS=a*a*4.;vL=b*b*8.;' }), (p) => m4(p[0], p[1], p[2], p[3], 1), true);
   // grass blades near the walk
   {
-    const src = head.inst.tuft, b = geo(head.veg.tuft), chunk = ([cx, cz, R, from, n]) => { const g = new InstancedBufferGeometry(); for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.index); g.setAttribute('iT', new InstancedBufferAttribute(src.m.slice(from * 4, (from + n) * 4), 4)); g.instanceCount = low ? n * .45 | 0 : n; g.boundingSphere = new Sphere(new Vector3(cx, 0, cz), R + .3); return g; };
+    const src = head.inst.tuft, b = geo(head.veg.tuft), chunk = ([cx, cz, R, from, n]) => { const g = new InstancedBufferGeometry(); for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.index); g.setAttribute('iT', new InstancedBufferAttribute(src.m.slice(from * 4, (from + n) * 4), 4)); g.instanceCount = low ? n * .75 | 0 : n; blades.push([g, n]); g.boundingSphere = new Sphere(new Vector3(cx, 0, cz), R + .3); return g; };
     const m = lit(new MeshLambertMaterial({ side: DoubleSide }), { key: 'tuft', leaf: 1, vHead: `attribute vec4 iT;uniform sampler2D uGS,uGL;uniform float uTime;${GUV}`, vn: 'objectNormal=vec3(0.,1.,0.);',
       v: 'vec2 o=iT.xy/500.;float r=iT.z/32767.*6.2832,c=cos(r),s=sin(r);vec3 q=position/2000.*iT.w/10000.;float fd=1.-smoothstep(9.,17.,distance(o,cameraPosition.xz));q*=vec3(1.,fd,1.);q.xz=mat2(c,-s,s,c)*q.xz;q.x+=sin(uTime*1.7+o.x*.9+o.y*.6)*.012*tint.a*tint.a*2.;transformed=vec3(o.x,0.,o.y)+q;vec2 u=guv(o);vec3 a=texture2D(uGS,u).rgb,b=texture2D(uGL,u).rgb;float h=.45+.7*tint.a;vS=a*a*4.*h;vL=b*b*8.*h;' });
     for (const q of head.groups) { const M = new Mesh(chunk(q), m); M.receiveShadow = true; M.name = 'tuft'; scene.add(M); }
   }
+  const rich = (on) => { for (const m of extra) m.visible = on; for (const [g, n] of blades) g.instanceCount = n * (on ? .75 : .45) | 0; };
   // sky
   const skyMat = new ShaderMaterial({ side: BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `varying vec3 vD;${SKYFN}void main(){gl_FragColor=vec4(skyCol(normalize(vD),1.),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
   const sky = new Mesh(new SphereGeometry(10, 32, 20), skyMat); sky.frustumCulled = false; sky.renderOrder = 5; sky.name = 'sky'; scene.add(sky);
@@ -183,8 +188,15 @@ export async function createWorld({ canvas, base = './', tier, onProgress = () =
   const V3 = new Vector3(), fog = scene.fog;
   function setTime(t, ex = 1, lamp = -1) { const s = SKYMUL(t); U.uSky.value.setRGB(...s); const c = SUNC(t), k = Math.max(...c, 1e-4); U.uSun.value.setRGB(...c); sun.color.setRGB(c[0] / k, c[1] / k, c[2] / k); sun.intensity = k < .01 ? 0 : k; sun.visible = true; U.uHor.value.setRGB(...HOR(t)); U.uZen.value.setRGB(...ZEN(t)); fog.color.setRGB(...FOG(t)); fog.density = mix(.0072, .0105, sm(.5, 1, t)); U.uNight.value = sm(.5, .95, t); U.uLamp.value = lamp < 0 ? mix(.13, 1, sm(.3, .85, t)) : lamp; U.uEnv.value = mix(1, .9, 0); renderer.toneMappingExposure = ex; }
   let W = 1, H = 1, dpr = 1, side = 0, sideT = 0;
-  const maxDpr = Math.min(devicePixelRatio || 1, low ? 1.5 : 1.75), minDpr = Math.min(.6, maxDpr);
-  function size(w, h) { W = w; H = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); U.uPx.value = h * dpr * .9; camera.aspect = w / h; }
+  const own = screen || devicePixelRatio || 1; let out = Math.min(own, 3), sharp = low ? createSharp(renderer, U.uSeed) : null; if (sharp && !sharp.ok()) sharp = null;
+  const maxDpr = Math.min(own, sharp ? 1.35 : 1.75), minDpr = Math.min(sharp ? .8 : .6, maxDpr);
+  const shown = (d) => d >= 1.2 ? 3 : d >= .95 ? 2.5 : 2; // on phones: dots shown for dots drawn, both per css pixel
+  const fit = (o) => Math.max(1, Math.min(o, own, Math.sqrt(4e6 / (W * H)))); // dots shown per css pixel, with a limit for tablets
+  function size(w, h) {
+    W = w; H = h; camera.aspect = w / h; U.uPx.value = h * dpr * .9; if (!sharp) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); return; }
+    const o = fit(out), d = Math.min(dpr, o); renderer.setPixelRatio(o); renderer.setSize(w, h, false); sharp.size(canvas.width, canvas.height, Math.round(w * d), Math.round(h * d)); U.uBias.value = Math.max(-1.3, Math.log2(d / o)) * .85;
+  }
+  const draw = () => sharp ? sharp.render(scene, camera) : renderer.render(scene, camera);
   function view(s, mx = 0, my = 0) { // s = position along the walk
     const o = sample(s), a = W / H, port = a < .8; camera.position.set(o[0], o[1], o[2]); V3.set(o[3], o[4], o[5]).normalize(); const rx = -V3.z, rz = V3.x; camera.position.x += rx * mx * .16; camera.position.z += rz * mx * .16; camera.position.y += my * .07; V3.multiplyScalar(9).add(camera.position); V3.x -= rx * mx * .1; V3.z -= rz * mx * .1; camera.lookAt(V3);
     camera.fov = port ? Math.min(78, o[6] * 1.32) : a < 1.25 ? o[6] * 1.12 : o[6] * (a > 2 ? .92 : 1); const sh = port ? 0 : side * W; camera.setViewOffset(W, H, sh, port ? H * .15 : 0, W, H); camera.updateProjectionMatrix(); setTime(o[7], o[8], o[9]);
@@ -197,17 +209,30 @@ export async function createWorld({ canvas, base = './', tier, onProgress = () =
   await renderer.compileAsync(scene, camera); onProgress(.94); renderer.toneMapping = 0; onProgress(.95); const eD = await envFrom(.12, wDay); onProgress(.97); const eN = await envFrom(1, wNight); renderer.toneMapping = ACESFilmicToneMapping; pm.dispose(); scene.environment = eD; await renderer.compileAsync(scene, camera); onProgress(1);
 
   // time a few real frames behind the poster and open at a resolution this device can hold
-  { const gl = renderer.getContext(), px = new Uint8Array(4), one = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t) / n; };
+  { const gl = renderer.getContext(), px = new Uint8Array(4), one = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) { draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t) / n; };
     // draw every object once, seen or not, so the graphics driver has nothing left to prepare mid-walk
     const culled = []; scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); for (const [t, e] of [[0, eD], [STOPS.length - 1, eN]]) { scene.environment = e; view(t); one(1); await step(); } scene.environment = eD; for (const o of culled) o.frustumCulled = true;
-    view(0); one(3); await step(); const ms = Math.min(one(3), one(3)); if (ms > 13) dpr = Math.max(minDpr, dpr * Math.sqrt(13 / ms)); }
-  const setRes = (v) => { dpr = v; size(W, H); }, tuner = createTuner({ max: maxDpr, min: minDpr, start: dpr, set: setRes });
+    view(0); one(3); await step(); 
+    if (!sharp) { const ms = Math.min(one(3), one(3)); if (ms > 13) dpr = Math.max(minDpr, dpr * Math.sqrt(13 / ms)); }
+    else { // sharpest first: dots shown, dots drawn. The likely cost of each is worked out from the one just timed, in a burst as frames come in use
+      const time = () => { const t = performance.now(); for (let i = 0; i < 5; i++) draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / 5; }; time(); let ms = time();
+      const steps = [1.35, 1.2, 1.08, .95, .87, .8].map((d) => [shown(d), d]), A = W * H / 1e6, cost = ([o, d]) => 3.5 + A * (1.7 * fit(o) ** 2 + 3.4 * Math.min(d, fit(o)) ** 2); let i = 0;
+      for (let k = 0; k < 3 && ms > 12 && i < steps.length - 1; k++) { const c = ms / cost(steps[i]); do i++; while (i < steps.length - 1 && c * cost(steps[i]) > 12); if (i > 3) rich(false); out = Math.min(own, steps[i][0]); dpr = Math.min(own, steps[i][1]); size(W, H); one(1); await step(); ms = Math.min(time(), time()); }
+    } }
+  const setRes = (v) => { dpr = v; if (sharp) out = Math.min(out, own, shown(v)); size(W, H); }, tuner = createTuner({ max: maxDpr, min: minDpr, start: dpr, slow: sharp ? 17.4 : 18.4, cap: sharp ? Math.min(maxDpr, dpr * 1.2) : maxDpr, set: setRes }); // phones give way sooner: with the frames joined, drawing fewer dots hardly shows
+  // on phones the dots shown come down with the dots drawn, but go up again only after a calm stretch; if the smallest size still runs late, thin out the planting
+  let calm = 0, late = 0;
+  const tune = (ms, moving) => {
+    tuner.tune(ms, moving); if (!sharp || ms > 1000) return;
+    if (dpr < minDpr + .01 && ms > 20) { if (++late > 150) rich(false); } else late = Math.max(0, late - 1);
+    if (moving || ms > 18) calm = 0; else if (++calm > 150) { calm = 0; const o = Math.min(own, shown(dpr)); if (o > out + .01) { out = o; size(W, H); } }
+  };
   return {
     renderer, scene, camera, uniforms: U, size, setTime, get dpr() { return dpr; },
     setSide(v) { sideT = v; }, jumpSide(v) { side = sideT = v; },
-    render(s, dt, mx, my) { side += (sideT - side) * (1 - Math.exp(-dt * 3)); U.uTime.value += dt; view(s, mx, my); const n = U.uNight.value > .5; if ((scene.environment === eN) !== n) scene.environment = n ? eN : eD; renderer.render(scene, camera); },
-    tune: tuner.tune,
-    setDpr: setRes,
+    render(s, dt, mx, my) { side += (sideT - side) * (1 - Math.exp(-dt * 3)); U.uTime.value += dt; view(s, mx, my); const n = U.uNight.value > .5; if ((scene.environment === eN) !== n) scene.environment = n ? eN : eD; draw(); },
+    tune,
+    setDpr: setRes, setOut(v) { out = v; size(W, H); }, rich, get out() { return sharp ? canvas.width / W : dpr; }, sharp,
   };
 }
 function noiseTex() { const n = 256, d = new Uint8Array(n * n), f = new Float32Array(n * n); let s = 12345; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let o = 0, c = 4, a = 1; o < 6; o++, c *= 2, a *= .55) { const g = Float32Array.from({ length: c * c }, r); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n * c, v = y / n * c, i = u | 0, j = v | 0, p = u - i, q = v - j, P = p * p * (3 - 2 * p), Q = q * q * (3 - 2 * q), A = g[j * c + i], B = g[j * c + (i + 1) % c], C = g[(j + 1) % c * c + i], D = g[(j + 1) % c * c + (i + 1) % c]; f[y * n + x] += a * (A + (B - A) * P + (C - A) * Q + (A - B - C + D) * P * Q); } } let lo = 1e9, hi = -1e9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < f.length; i++) d[i] = (f[i] - lo) / (hi - lo) * 255; const t = new DataTexture(d, n, n, RedFormat); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }

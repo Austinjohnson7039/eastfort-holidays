@@ -45,7 +45,7 @@ Use HTTPS.
 
 - `npm run dev` starts the editable version on port 5183 with `npm start` running alongside for booking.
 - `npm test` checks the booking rules and the automatic picture quality.
-- `scene/build.mjs` models the resort and `npm run bake` works out its lighting (about three minutes). `scene/textures.py` needs the original resort photos in `refs`, which are not in the repository, and so does `scene/wings.py`, which makes the wings wall. `scene/remux.py` takes the sound out of a phone video and readies it for the web. After moving anything, run `node scene/clearance.mjs` to check that the camera still has room along the walk. `lab.html` is a test page for rendering the still images in `public/posters`.
+- `scene/build.mjs` models the resort and `npm run bake` works out its lighting (about three minutes). `scene/textures.py` needs the original resort photos in `refs`, which are not in the repository, and so does `scene/wings.py`, which makes the wings wall. `scene/remux.py` takes the sound out of a phone video and readies it for the web. After moving anything, run `node scene/clearance.mjs` to check that the camera still has room along the walk. `lab.html` is a test page: `await posters()` there renders the still images, and `python scene/posters.py` then sizes them into `public/posters`. `lab.html?tier=low&screen=3` shows what a phone with a 3x screen gets, and so does `?screen=3` on the site itself while `npm run dev` is running.
 
 ## Photo credits
 

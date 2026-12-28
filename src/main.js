@@ -16,7 +16,7 @@ const cards = [ // picture, place on the walk, heading, text, size, what to book
   ['kitchen', 'kitchen', 'Open kitchen', 'An airy space with terracotta screens and a painted chef.', ''],
   ['lawn', 'garden', 'Garden and gazebo', 'Swing seats, a gazebo and a hand-painted wall, all under the trees.', ''],
 ];
-$('#cards').innerHTML = cards.map(([img, stop, h, p, c, k, b]) => `<article class="card ${c}"><a href="#${stop}" data-stop="${stop}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="960" height="640" src="${base}posters/${img}-card.webp${__V__}" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${k}">${b}</button>` : ''}</article>`).join('');
+$('#cards').innerHTML = cards.map(([img, stop, h, p, c, k, b]) => `<article class="card ${c}"><a href="#${stop}" data-stop="${stop}" aria-label="See ${h.toLowerCase()} in the 3D walk"><img loading="lazy" decoding="async" width="1200" height="800" src="${base}posters/${img}-card.webp${__V__}" alt=""></a><h3>${h}</h3><p>${p}</p>${b ? `<button data-book="${k}">${b}</button>` : ''}</article>`).join('');
 $('#stops').innerHTML = NAMES.map((n, i) => `<li><button data-stop="${i}" aria-label="${n}"><span>${n}</span></button></li>`).join('');
 const wa = cfg.whatsapp && `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(`Hello ${cfg.name}, I would like to ask about a booking.`)}`;
 $('#contact').innerHTML = [`<span>${cfg.place}</span>`, cfg.phone && `<a href="tel:${cfg.phone.replace(/[^+\d]/g, '')}">${cfg.phone}</a>`, wa && `<a href="${wa}" target="_blank" rel="noopener">WhatsApp us</a>`, cfg.email && `<a href="mailto:${cfg.email}">${cfg.email}</a>`, cfg.mapsUrl && `<a href="${cfg.mapsUrl}">Directions</a>`].filter(Boolean).join('');
@@ -70,7 +70,7 @@ const frame = (t) => {
   const ms = last ? t - last : 16.7, dt = Math.min(.05, ms / 1000); last = t; if (ms > 250) snap = true;
   s = snap ? target : s + (target - s) * (1 - Math.exp(-dt * 7.5)); snap = false;
   const k = 1 - Math.exp(-dt * 3); mx += (tx - mx) * k; my += (ty - my) * k;
-  world.render(ease(s), dt, mx, my); world.tune(ms, Math.abs(target - s) > .002); wake();
+  world.tune(ms, Math.abs(target - s) > .002); world.render(ease(s), dt, mx, my); wake(); // a change of size clears the picture, so it comes before drawing
 };
 addEventListener('scroll', read, { passive: true }); document.addEventListener('visibilitychange', wake);
 if (matchMedia('(pointer:fine)').matches) addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; }, { passive: true });
@@ -87,7 +87,7 @@ const start = async () => {
   if (!canRun()) return stills();
   try {
     const { createWorld } = await import('./world.js'), low = matchMedia('(pointer:coarse)').matches || innerWidth < 800 || (navigator.deviceMemory || 8) < 4;
-    const w = await createWorld({ canvas, base, tier: low ? 'low' : 'high', onProgress: (p) => { load.textContent = `Loading the 3D walk ${Math.round(p * 100)}%`; } });
+    const w = await createWorld({ canvas, base, tier: low ? 'low' : 'high', screen: import.meta.env.DEV ? +new URLSearchParams(location.search).get('screen') : 0, onProgress: (p) => { load.textContent = `Loading the 3D walk ${Math.round(p * 100)}%`; } });
     w.size(stage.clientWidth, stage.clientHeight); w.jumpSide(offset()); s = target; w.render(ease(s), 0, 0, 0);
     world = w; canvas.classList.add('on'); load.classList.add('done'); wake(); if (import.meta.env.DEV) window.W = w;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stills(); });
